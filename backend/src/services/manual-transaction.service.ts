@@ -1,7 +1,7 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import { accounts, balanceSnapshots, categories, transactions } from "../../../drizzle/schema.js";
 import type { AppDb } from "../db/client.js";
-import { isRealDate } from "../utils/dates.js";
+import { isRealDate, localDayOf } from "../utils/dates.js";
 import { AppError, notFound } from "../utils/errors.js";
 import { accountColor } from "./account.service.js";
 import { addManualCreditLimit } from "./credit-limit.service.js";
@@ -261,7 +261,7 @@ export function createManualBankAccount(
       tx.insert(transactions)
         .values({
           accountId: created.id,
-          date: now.slice(0, 10),
+          date: localDayOf(now),
           name: OPENING_BALANCE_NAME,
           merchantName: OPENING_BALANCE_NAME,
           // A deposit account that holds money received it; a card or loan that owes was charged it.
@@ -283,7 +283,7 @@ export function createManualBankAccount(
   if (input.creditLimitMinor !== undefined) {
     addManualCreditLimit(db, id, {
       limitMinor: input.creditLimitMinor,
-      effectiveDate: now.slice(0, 10),
+      effectiveDate: localDayOf(now),
     });
   }
   return id;

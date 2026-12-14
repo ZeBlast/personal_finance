@@ -103,11 +103,7 @@ export function mixReturns(
   };
 }
 
-export function tspOutlook(
-  db: AppDb,
-  accountId: number,
-  today = localToday(),
-): FundOutlook {
+export function tspOutlook(db: AppDb, accountId: number, today = localToday()): FundOutlook {
   if (!isTspAccount(db, accountId))
     throw new AppError(404, "not_found", "That TSP account was not found");
   const prices = db

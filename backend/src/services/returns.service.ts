@@ -200,10 +200,7 @@ function loadAccounts(db: AppDb): AccountData[] {
   }));
 }
 
-export function portfolioReturns(
-  db: AppDb,
-  today = localToday(),
-): PortfolioReturns {
+export function portfolioReturns(db: AppDb, today = localToday()): PortfolioReturns {
   if (!isRealDate(today)) throw new AppError(400, "invalid_date", "Use a real day.");
   const accounts = loadAccounts(db);
   // An account needs a value before today to show any growth.

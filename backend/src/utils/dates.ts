@@ -29,6 +29,11 @@ export function localToday(now: Date = new Date()): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
+/** The local date of a moment written as an ISO timestamp (such as a `now` passed in). */
+export function localDayOf(iso: string): string {
+  return localToday(new Date(iso));
+}
+
 const toDay = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
 const fromDay = (day: string): number => Date.parse(`${day}T00:00:00Z`);
 

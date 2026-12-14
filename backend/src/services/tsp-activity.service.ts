@@ -1,6 +1,6 @@
 import { investmentTransactions } from "../../../drizzle/schema.js";
 import type { AppDb } from "../db/client.js";
-import { isRealDate } from "../utils/dates.js";
+import { isRealDate, localDayOf } from "../utils/dates.js";
 import { AppError, notFound } from "../utils/errors.js";
 import { setFundPrice } from "./fund-price.service.js";
 import { findKnownFund } from "./investment-funds.js";
@@ -150,7 +150,7 @@ export function importActivityCsv(
     throw new AppError(400, "invalid_activity_file", "There are no activity rows in that file.");
   }
   const { now } = options;
-  const today = options.today ?? now.slice(0, 10);
+  const today = options.today ?? localDayOf(now);
   const gained = new Map<string, { units: number; amountMinor: number }>();
   let added = 0;
   let pricesSaved = 0;

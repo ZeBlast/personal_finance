@@ -110,10 +110,7 @@ const median = (values: number[]): number => {
   return sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
 };
 
-export function reviewQueue(
-  db: AppDb,
-  today: string = localToday(),
-): ReviewQueue {
+export function reviewQueue(db: AppDb, today: string = localToday()): ReviewQueue {
   const environment = getSettings(db).plaidEnvironment;
   const since = addDays(today, -REVIEW_WINDOW_DAYS);
   const history = db.all<{

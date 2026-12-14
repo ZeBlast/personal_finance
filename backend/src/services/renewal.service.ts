@@ -46,11 +46,7 @@ function requireSubscription(db: AppDb, id: number) {
 }
 
 /** Newest first: what was paid to the subscription's merchant over the last three years. */
-export function paymentHistory(
-  db: AppDb,
-  id: number,
-  today = localToday(),
-): PaymentHistory {
+export function paymentHistory(db: AppDb, id: number, today = localToday()): PaymentHistory {
   const row = requireSubscription(db, id);
   let match = row.paymentMatch?.trim() ?? "";
   let matchSource: PaymentHistory["matchSource"] = "set";
@@ -162,10 +158,7 @@ const AHEAD_DAYS: Record<RenewalKind, number> = {
 const PRICE_DAYS = 60;
 
 /** What is coming up, soonest first, without the items the user dismissed. */
-export function renewalInbox(
-  db: AppDb,
-  today = localToday(),
-): RenewalItem[] {
+export function renewalInbox(db: AppDb, today = localToday()): RenewalItem[] {
   const items: RenewalItem[] = [];
   const within = (date: string | null, kind: RenewalKind): date is string =>
     date !== null && date >= today && date <= addDays(today, AHEAD_DAYS[kind]);

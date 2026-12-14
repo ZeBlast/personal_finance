@@ -128,10 +128,7 @@ export function clearBillSettings(db: AppDb, accountId: number): void {
 }
 
 /** Every credit card in use, with its latest statement when its dates are set. */
-export function listBills(
-  db: AppDb,
-  today: string = localToday(),
-): CardBill[] {
+export function listBills(db: AppDb, today: string = localToday()): CardBill[] {
   if (!isRealDate(today)) throw new AppError(400, "invalid_date", "Use a real day.");
   const environment = getSettings(db).plaidEnvironment;
   const cards = listAccounts(db).filter(
