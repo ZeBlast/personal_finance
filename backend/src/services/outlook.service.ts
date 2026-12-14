@@ -38,6 +38,8 @@ export interface OutlookInputs {
   debtFreeMonths: number | null;
   /** Debt the plan leaves out because its interest rate is not entered: owed as it is. */
   debtOutsidePlanMinor: number;
+  /** What is owed on cards paid in full each month: not debt that lasts, but owed now all the same. */
+  debtPaidInFullMinor: number;
   /**
    * What the plan pays each month. Card payments are not spending, so they come out of what is
    * left over; loan payments are already in spending, and free up once the loans are paid.
@@ -77,8 +79,9 @@ export function outlookInputs(
   const loanMinor = debts.debts
     .filter((d) => d.aprBps !== null && d.type === "loan")
     .reduce((n, d) => n + d.minimumMinor, 0);
-  const inPlanMinor = debts.debts
-    .filter((d) => d.aprBps !== null)
+  const inPlanMinor = debts.debts.filter((d) => d.inPlan).reduce((n, d) => n + d.balanceMinor, 0);
+  const paidInFullMinor = debts.debts
+    .filter((d) => d.paymentPlan?.kind === "full")
     .reduce((n, d) => n + d.balanceMinor, 0);
 
   return {
@@ -94,7 +97,8 @@ export function outlookInputs(
     monthsAveraged,
     debtBalances: plan.balances,
     debtFreeMonths: plan.months,
-    debtOutsidePlanMinor: Math.max(0, now.liabilitiesMinor - inPlanMinor),
+    debtOutsidePlanMinor: Math.max(0, now.liabilitiesMinor - inPlanMinor - paidInFullMinor),
+    debtPaidInFullMinor: paidInFullMinor,
     debtPayments: {
       cardMinor: inPlanMinor === 0 ? 0 : Math.max(0, plan.monthlyPaymentMinor - loanMinor),
       loanMinor,

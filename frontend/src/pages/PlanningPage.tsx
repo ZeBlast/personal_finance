@@ -6,6 +6,12 @@ import { Modal } from "../components/common/Modal";
 import { buttonClass, inputClass, primaryClass } from "../components/common/styles";
 import { CountAllBills } from "../components/planning/CountAllBills";
 import {
+  parsePlanDraft,
+  PaymentPlanFields,
+  planDraft,
+  savePaymentPlan,
+} from "../components/planning/PaymentPlanFields";
+import {
   BiggestAhead,
   ByKind,
   UpcomingTable,
@@ -684,6 +690,16 @@ function BillsView() {
                   <Info label="Minimum payment" value={money(s.minimumMinor)} />
                 )}
                 {b.settings?.autopay && <Info label="Autopay" value="On" />}
+                <Info
+                  label="Paid each month"
+                  value={
+                    b.paymentPlan.kind === "full"
+                      ? "In full"
+                      : b.paymentPlan.kind === "minimum"
+                        ? "The minimum"
+                        : money(b.paymentPlan.fixedMinor ?? 0)
+                  }
+                />
               </dl>
             ) : (
               <p className="mt-1 text-sm text-slate-500">
@@ -739,6 +755,7 @@ function BillDialog({ bill, onClose }: { bill: CardBill; onClose: (saved: boolea
     bill.settings?.minimumMinor != null ? (bill.settings.minimumMinor / 100).toFixed(2) : "",
   );
   const [autopay, setAutopay] = useState(bill.settings?.autopay ?? false);
+  const [plan, setPlan] = useState(() => planDraft(bill.paymentPlan));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -755,12 +772,18 @@ function BillDialog({ bill, onClose }: { bill: CardBill; onClose: (saved: boolea
       setError("Enter the minimum payment as an amount, such as 35.00, or leave it empty.");
       return;
     }
+    const paymentPlan = parsePlanDraft(plan, bill.currency);
+    if ("error" in paymentPlan) {
+      setError(paymentPlan.error);
+      return;
+    }
     setBusy(true);
     try {
       await api(`/accounts/${bill.accountId}/bill`, {
         method: "PUT",
         body: JSON.stringify({ closingDay: close, dueDay: due, minimumMinor, autopay }),
       });
+      await savePaymentPlan(bill.accountId, paymentPlan);
       onClose(true);
     } catch (err) {
       setError(errorMessage(err, "Could not save the dates."));
@@ -813,6 +836,13 @@ function BillDialog({ bill, onClose }: { bill: CardBill; onClose: (saved: boolea
           <input type="checkbox" checked={autopay} onChange={(e) => setAutopay(e.target.checked)} />
           Paid automatically (autopay)
         </label>
+        <PaymentPlanFields
+          draft={plan}
+          onChange={setPlan}
+          minimumMinor={bill.minimumMinor}
+          minimumEstimated={bill.minimumEstimated}
+          currency={bill.currency}
+        />
         {error && (
           <p role="alert" className="text-red-600">
             {error}

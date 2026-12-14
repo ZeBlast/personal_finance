@@ -77,6 +77,8 @@ export interface OutlookInputs {
   debtFreeMonths: number | null;
   /** Debt the payoff plan leaves out (no interest rate entered): owed as it is. */
   debtOutsidePlanMinor: number;
+  /** Owed on cards paid in full each month: owed now, but not debt the plan has to clear. */
+  debtPaidInFullMinor: number;
   /** What the plan pays a month: card payments come out of what is left over; loan payments free up once paid. */
   debtPayments: { cardMinor: number; loanMinor: number };
   goals: Array<{ name: string; targetDate: string | null; remainingMinor: number }>;

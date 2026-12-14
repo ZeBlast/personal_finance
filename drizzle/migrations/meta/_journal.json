@@ -428,6 +428,13 @@
       "when": 1794610307767,
       "tag": "0060_drop_viewer_devices",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "6",
+      "when": 1797224486544,
+      "tag": "0061_card_payment_plan",
+      "breakpoints": true
     }
   ]
 }

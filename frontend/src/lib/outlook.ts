@@ -65,7 +65,12 @@ export function projectOutlook(i: OutlookInputs, o: OutlookOptions): Outlook {
         invested[r] = invested[r]! * (1 + o.rates[r]!) + perMonth * 12;
       }
     }
-    const fixed = i.cashMinor + i.otherAssetsMinor - debtAt(i, k * 12) - i.debtOutsidePlanMinor;
+    const fixed =
+      i.cashMinor +
+      i.otherAssetsMinor -
+      debtAt(i, k * 12) -
+      i.debtOutsidePlanMinor -
+      i.debtPaidInFullMinor;
     const [low, mid, high] = invested.map((v) => Math.round(fixed + v)) as [number, number, number];
     points.push({ year: startYear + k, low, mid, high });
     if (workOptionalYear === null && target > 0 && i.cashMinor + invested[1]! >= target) {

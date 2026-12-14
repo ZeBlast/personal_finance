@@ -25,7 +25,13 @@ import { monthReport } from "../services/report.service.js";
 import { detectPaychecks } from "../services/paycheck.service.js";
 import { navBadges } from "../services/badges.service.js";
 import { dailyBrief } from "../services/brief.service.js";
-import { clearDebtTerms, debtOverview, setDebtTerms } from "../services/debt.service.js";
+import {
+  clearDebtTerms,
+  debtOverview,
+  PAYMENT_PLANS,
+  setDebtTerms,
+  setPaymentPlan,
+} from "../services/debt.service.js";
 import { createGoal, deleteGoal, listGoals, updateGoal } from "../services/goal.service.js";
 import {
   dismissDuplicate,
@@ -221,6 +227,20 @@ export function planningRoutes(db: AppDb): Router {
   router.delete("/accounts/:id/bill", (req, res) => {
     clearBillSettings(db, idParam.parse(req.params["id"]));
     res.status(204).end();
+  });
+
+  /** How a card is paid each month, which the cash forecast and the debt payoff plan both follow. */
+  router.put("/accounts/:id/payment-plan", (req, res) => {
+    const id = idParam.parse(req.params["id"]);
+    const body = z
+      .object({
+        kind: z.enum(PAYMENT_PLANS),
+        fixedMinor: z.number().int().min(1).max(100_000_000_000).nullable().optional(),
+      })
+      .strict()
+      .parse(req.body);
+    setPaymentPlan(db, id, body);
+    res.json(listBills(db).find((b) => b.accountId === id) ?? null);
   });
 
   router.get("/subscriptions", (_req, res) => {

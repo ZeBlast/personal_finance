@@ -23,6 +23,15 @@ export interface ForecastEvent {
   chargedOn?: string;
   /** Due on this day (today or before) and still owed, so it is counted on the first day ahead. */
   dueOn?: string;
+  /** A card bill paid by the card's plan rather than in full: which plan. */
+  paymentPlan?: "minimum" | "fixed";
+}
+
+/** How a credit card is paid each month: the cash forecast and the debt payoff plan both follow it. */
+export interface PaymentPlan {
+  kind: "full" | "minimum" | "fixed";
+  /** For `fixed`: the amount paid each month. */
+  fixedMinor: number | null;
 }
 
 export interface ForecastDay {
@@ -62,6 +71,10 @@ export interface CardBill {
     minimumMinor: number | null;
     autopay: boolean;
   } | null;
+  /** How the card is paid each month, and the monthly minimum that uses (entered or estimated). */
+  paymentPlan: PaymentPlan;
+  minimumMinor: number;
+  minimumEstimated: boolean;
   /** For a card whose bill is not counted yet: the days already set for its statements. */
   statementDays: { closingDay: number; dueDay: number | null } | null;
   statement: {

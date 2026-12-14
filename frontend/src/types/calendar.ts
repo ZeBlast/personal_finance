@@ -165,6 +165,8 @@ export interface ForecastEvent {
   /** A charge paid with a card bill: the card's name, and the day it is charged to the card. */
   card?: string;
   chargedOn?: string;
+  /** A card bill paid by the card's plan rather than in full: which plan. */
+  paymentPlan?: "minimum" | "fixed";
 }
 
 /** The cash forecast for the days ahead in a span: cash in the bank accounts, day by day. */

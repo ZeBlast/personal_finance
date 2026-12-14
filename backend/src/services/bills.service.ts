@@ -4,6 +4,7 @@ import type { AppDb } from "../db/client.js";
 import { isRealDate, lastOfMonth, localToday } from "../utils/dates.js";
 import { AppError, notFound } from "../utils/errors.js";
 import { listAccounts } from "./account.service.js";
+import { cardTerms, type PaymentPlan } from "./debt.service.js";
 import { getSettings } from "./settings.service.js";
 import { isCardPayment } from "./transfer.service.js";
 import { pendingManualTransactions } from "./pending-manual.service.js";
@@ -36,6 +37,10 @@ export interface CardBill {
   currentBalanceMinor: number | null;
   /** Null until the card's bill is counted (the user chose to track it here). */
   settings: BillSettings | null;
+  /** How the card is paid each month (the forecast follows it), and the monthly minimum it uses. */
+  paymentPlan: PaymentPlan;
+  minimumMinor: number;
+  minimumEstimated: boolean;
   /**
    * For a card whose bill is not counted yet: the closing and due days already set for its
    * statements (on Card statements or Accounts), so the page can offer them. Null otherwise.
@@ -142,7 +147,10 @@ export function listBills(db: AppDb, today: string = localToday()): CardBill[] {
       .map((b) => [b.accountId, b]),
   );
 
+  const terms = cardTerms(db);
+
   return cards.map((card) => {
+    const t = terms.get(card.id);
     const base: CardBill = {
       accountId: card.id,
       name: card.name,
@@ -151,6 +159,9 @@ export function listBills(db: AppDb, today: string = localToday()): CardBill[] {
       currency: card.currency,
       currentBalanceMinor: card.currentBalanceMinor,
       settings: null,
+      paymentPlan: t?.plan ?? { kind: "full", fixedMinor: null },
+      minimumMinor: t?.minimumMinor ?? 0,
+      minimumEstimated: t?.minimumEstimated ?? true,
       statementDays: null,
       statement: null,
       next: null,

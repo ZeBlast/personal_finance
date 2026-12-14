@@ -1,12 +1,19 @@
 import { useEffect, useState } from "react";
 import { api, errorMessage } from "../api/client";
 import { buttonClass, inputClass } from "../components/investments/styles";
+import {
+  parsePlanDraft,
+  PaymentPlanFields,
+  planDraft,
+  savePaymentPlan,
+} from "../components/planning/PaymentPlanFields";
 import { useApi } from "../hooks/useApi";
 import { useMeasuredWidth } from "../hooks/useMeasuredWidth";
 import { formatAxisMoney, formatMinor, parseMoneyToMinor } from "../lib/money";
 import { monthLabel, monthOf, shiftMonth, today } from "../lib/period";
 import { announceDataChanged } from "../lib/syncEvents";
 import type { Settings } from "../types/api";
+import type { PaymentPlan } from "../types/planning";
 
 export interface PayoffPlan {
   months: number | null;
@@ -25,8 +32,15 @@ export interface DebtOverview {
     aprBps: number | null;
     minimumMinor: number;
     minimumEstimated: boolean;
+    /** A card's payment plan; null for a loan. */
+    paymentPlan: PaymentPlan | null;
+    /** Paid on it each month: what the card's plan pays, or the minimum. */
+    paymentMinor: number;
+    inPlan: boolean;
   }>;
   missingRate: string[];
+  /** Cards left out of the plan because they are paid in full each month. */
+  paidInFull: string[];
   strategy: "avalanche" | "snowball";
   extraMinor: number;
   plan: PayoffPlan;
@@ -101,6 +115,12 @@ export function DebtPage() {
             {data.missingRate.length > 0 && (
               <p className="text-xs text-amber-700 dark:text-amber-400">
                 Left out of the plan until their rate is entered: {data.missingRate.join(", ")}.
+              </p>
+            )}
+            {data.paidInFull.length > 0 && (
+              <p className="text-xs text-slate-500">
+                Paid in full each month, so left out of the plan: {data.paidInFull.join(", ")}. If
+                you carry a balance on one, choose the minimum or a set amount for it.
               </p>
             )}
           </div>
@@ -223,22 +243,35 @@ function DebtRow({ debt, onSaved }: { debt: DebtOverview["debts"][number]; onSav
   const [minimum, setMinimum] = useState(
     debt.minimumEstimated ? "" : (debt.minimumMinor / 100).toFixed(2),
   );
+  const [plan, setPlan] = useState(() =>
+    planDraft(debt.paymentPlan ?? { kind: "full", fixedMinor: null }),
+  );
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => setError(null), [apr, minimum]);
+  useEffect(() => setError(null), [apr, minimum, plan]);
 
   async function save(): Promise<void> {
+    const paymentPlan = debt.paymentPlan === null ? null : parsePlanDraft(plan, "USD");
+    if (paymentPlan !== null && "error" in paymentPlan) return setError(paymentPlan.error);
+    // A card paid in full needs no rate: its plan can be saved on its own.
+    const planOnly = paymentPlan !== null && apr.trim() === "" && minimum.trim() === "";
     const aprBps = parseApr(apr);
-    if (aprBps === null) return setError("Enter the rate as a percent, such as 24.99.");
+    if (!planOnly && aprBps === null) {
+      return setError("Enter the rate as a percent, such as 24.99.");
+    }
     const minimumMinor = minimum.trim() === "" ? null : parseMoneyToMinor(minimum, "USD");
     if (minimum.trim() !== "" && minimumMinor === null) {
       return setError("Enter the minimum as an amount, or leave it empty to estimate it.");
     }
     try {
-      await api(`/debt/${debt.id}`, {
-        method: "PUT",
-        body: JSON.stringify({ aprBps, minimumMinor }),
-      });
+      if (paymentPlan !== null) await savePaymentPlan(debt.id, paymentPlan);
+      if (!planOnly) {
+        await api(`/debt/${debt.id}`, {
+          method: "PUT",
+          body: JSON.stringify({ aprBps, minimumMinor }),
+        });
+      }
       onSaved();
+      announceDataChanged();
     } catch (e) {
       setError(errorMessage(e, "Could not save that."));
     }
@@ -250,6 +283,15 @@ function DebtRow({ debt, onSaved }: { debt: DebtOverview["debts"][number]; onSav
         <span className="font-medium">{debt.name}</span>
         <span className="tabular-nums">{money(debt.balanceMinor)}</span>
       </div>
+      {debt.paymentPlan !== null && (
+        <PaymentPlanFields
+          draft={plan}
+          onChange={setPlan}
+          minimumMinor={debt.minimumMinor}
+          minimumEstimated={debt.minimumEstimated}
+          currency="USD"
+        />
+      )}
       <div className="flex flex-wrap items-end gap-2">
         <label className="block text-xs">
           Rate (APR %)
