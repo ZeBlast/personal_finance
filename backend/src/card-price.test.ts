@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { appSettings, collectionItems } from "../../drizzle/schema.js";
 import { pickVariant, sameNumber, type ApiCard } from "./services/card-price.service.js";
 import { makeTestApp } from "./test-helpers.js";
+import { localToday } from "./utils/dates.js";
 
 const cleanups: Array<() => void> = [];
 afterEach(() => {
@@ -266,7 +267,7 @@ describe("card price runs", () => {
   it("stop at the daily allowance and carry on later", async () => {
     const { t, run, fake, collection } = await setup([PIKACHU, ...ODDISH], 99);
     await t.call("put", "/api/card-prices/key").send({ apiKey: "tcg_good_key_123" }).expect(200);
-    const day = new Date().toISOString().slice(0, 10);
+    const day = localToday();
     const usage = {
       day,
       month: day.slice(0, 7),
@@ -292,7 +293,7 @@ describe("card price runs", () => {
   it("stop at the monthly allowance", async () => {
     const { t, run, fake } = await setup([PIKACHU]);
     await t.call("put", "/api/card-prices/key").send({ apiKey: "tcg_good_key_123" }).expect(200);
-    const day = new Date().toISOString().slice(0, 10);
+    const day = localToday();
     const usage = {
       day,
       month: day.slice(0, 7),

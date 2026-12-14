@@ -1,5 +1,5 @@
 import type { AppDb } from "../db/client.js";
-import { addMonths, isRealDate, lastOfMonth } from "../utils/dates.js";
+import { addMonths, isRealDate, lastOfMonth, localToday } from "../utils/dates.js";
 import { AppError } from "../utils/errors.js";
 import { summarize } from "./analytics.service.js";
 import { completeMonths, type LeftOutAccount } from "./history-coverage.service.js";
@@ -48,7 +48,7 @@ const AVERAGE_OF = 3;
 export function spendingMonitor(
   db: AppDb,
   filter: MonitorFilter,
-  today = new Date().toISOString().slice(0, 10),
+  today = localToday(),
 ): SpendingMonitor {
   if (!isRealDate(today)) throw new AppError(400, "invalid_date", "Use a real day.");
   const environment = getSettings(db).plaidEnvironment;

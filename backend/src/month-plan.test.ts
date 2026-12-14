@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { seriesDatesIn } from "./services/plan-dates.js";
 import { monthPlan, type MonthPlan } from "./services/month-plan.service.js";
 import { makeTestApp } from "./test-helpers.js";
-import { addMonths } from "./utils/dates.js";
+import { addMonths, localToday } from "./utils/dates.js";
 
 const cleanups: Array<() => void> = [];
 afterEach(() => {
@@ -52,7 +52,7 @@ describe("the month plan", () => {
 
   it("puts income against bills, caps and goals, counting each once", async () => {
     // A cancelled subscription stops from the day it is marked, so this test runs on the real clock.
-    const now = new Date().toISOString().slice(0, 10);
+    const now = localToday();
     const thisMonth = now.slice(0, 7);
     const nextMonth = addMonths(thisMonth, 1);
     const t = makeTestApp();

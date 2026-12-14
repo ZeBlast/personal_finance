@@ -9,7 +9,7 @@ import {
   tspContributions,
 } from "../../../drizzle/schema.js";
 import type { AppDb } from "../db/client.js";
-import { addDays, isRealDate } from "../utils/dates.js";
+import { addDays, isRealDate, localToday } from "../utils/dates.js";
 import { AppError, notFound } from "../utils/errors.js";
 import { occurrences, type RepeatRule } from "../utils/recurrence.js";
 import {
@@ -837,7 +837,7 @@ export interface TspSettings {
 export function getTspSettings(
   db: AppDb,
   accountId: number,
-  today = new Date().toISOString().slice(0, 10),
+  today = localToday(),
 ): TspSettings {
   requireTspAccount(db, accountId);
   const allocations = getAllocations(db, accountId);

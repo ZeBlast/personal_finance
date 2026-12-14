@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { accounts, categories, trackedSubscriptions } from "../../../drizzle/schema.js";
 import type { AppDb } from "../db/client.js";
-import { addDays } from "../utils/dates.js";
+import { addDays, localToday } from "../utils/dates.js";
 import { AppError, notFound } from "../utils/errors.js";
 import { createPlanned, deletePlanned, type PlannedInput } from "./calendar.service.js";
 
@@ -313,7 +313,7 @@ function syncPlanned(db: AppDb, id: number, today: string, now: string): void {
 
 export function listTrackedSubscriptions(
   db: AppDb,
-  today: string = new Date().toISOString().slice(0, 10),
+  today: string = localToday(),
 ): TrackedSubscriptionList {
   const rows = db
     .select({
@@ -370,7 +370,7 @@ function requireRow(db: AppDb, id: number): Row {
 export function createTrackedSubscription(
   db: AppDb,
   input: TrackedSubscriptionInput,
-  today: string = new Date().toISOString().slice(0, 10),
+  today: string = localToday(),
   now: string = new Date().toISOString(),
 ): TrackedSubscriptionList {
   check(db, input);
@@ -404,7 +404,7 @@ export function updateTrackedSubscription(
   db: AppDb,
   id: number,
   input: TrackedSubscriptionInput,
-  today: string = new Date().toISOString().slice(0, 10),
+  today: string = localToday(),
   now: string = new Date().toISOString(),
 ): TrackedSubscriptionList {
   requireRow(db, id);
@@ -425,7 +425,7 @@ export function setTrackedSubscriptionStatus(
   id: number,
   status: "active" | "cancelled",
   on: string | null,
-  today: string = new Date().toISOString().slice(0, 10),
+  today: string = localToday(),
   now: string = new Date().toISOString(),
 ): TrackedSubscriptionList {
   requireRow(db, id);

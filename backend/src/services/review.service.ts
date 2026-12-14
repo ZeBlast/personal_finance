@@ -1,7 +1,7 @@
 import { eq, inArray, sql } from "drizzle-orm";
 import { duplicateDismissals, transactions } from "../../../drizzle/schema.js";
 import type { AppDb } from "../db/client.js";
-import { addDays } from "../utils/dates.js";
+import { addDays, localToday } from "../utils/dates.js";
 import { notFound } from "../utils/errors.js";
 import { getSettings } from "./settings.service.js";
 import { getTransaction, type TransactionDto } from "./transaction.service.js";
@@ -72,7 +72,7 @@ export function duplicatePairs(
 
 export function listDuplicates(
   db: AppDb,
-  today: string = new Date().toISOString().slice(0, 10),
+  today: string = localToday(),
 ): Array<{ key: string; transactions: [TransactionDto, TransactionDto] }> {
   return duplicatePairs(db, today).map(([a, b]) => ({
     key: pairKey(a, b),
@@ -112,7 +112,7 @@ const median = (values: number[]): number => {
 
 export function reviewQueue(
   db: AppDb,
-  today: string = new Date().toISOString().slice(0, 10),
+  today: string = localToday(),
 ): ReviewQueue {
   const environment = getSettings(db).plaidEnvironment;
   const since = addDays(today, -REVIEW_WINDOW_DAYS);

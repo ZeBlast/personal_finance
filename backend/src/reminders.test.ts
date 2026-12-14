@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { addDays } from "./utils/dates.js";
+import { addDays, localToday } from "./utils/dates.js";
 import { linkDemoBank, makeTestApp } from "./test-helpers.js";
 
 const cleanups: Array<() => void> = [];
@@ -13,7 +13,7 @@ function app() {
   return t;
 }
 
-const today = new Date().toISOString().slice(0, 10);
+const today = localToday();
 type Reminder = { id: string; kind: string; title: string; body: string };
 const reminders = async (t: ReturnType<typeof app>) =>
   (await t.call("get", "/api/reminders").expect(200)).body as Reminder[];

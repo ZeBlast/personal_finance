@@ -1,70 +1,13 @@
 import type { AppDb } from "../db/client.js";
-import { addDays, addMonths, firstOfMonth, lastOfMonth, listMonths } from "../utils/dates.js";
+import { addMonths, firstOfMonth, lastOfMonth } from "../utils/dates.js";
 import { summarize } from "./analytics.service.js";
 import { cancelledSeries } from "./forecast.service.js";
-import {
-  addMonthsToDay,
-  recurringReport,
-  type Cadence,
-  type RecurringSeries,
-} from "./recurring.service.js";
+import { recurringReport, seriesDatesIn, type RecurringSeries } from "./recurring.service.js";
 
 /** Shared by the month plan and the year ahead: when recurring money is expected, by month. */
 
-const STEP: Record<Cadence, { days: number } | { months: number }> = {
-  weekly: { days: 7 },
-  biweekly: { days: 14 },
-  semimonthly: { days: 15 },
-  monthly: { months: 1 },
-  quarterly: { months: 3 },
-  yearly: { months: 12 },
-};
-
-/**
- * A series' dates from `from` to `to` (inclusive), on its schedule through `lastDate`: whole
- * steps back and forth from that day, so a month's day never drifts. Pure.
- */
-export function seriesDatesIn(
-  lastDate: string,
-  cadence: Cadence,
-  from: string,
-  to: string,
-): string[] {
-  if (cadence === "semimonthly") return twiceMonthly(lastDate, from, to);
-  const step = STEP[cadence];
-  const at = (k: number): string =>
-    "days" in step ? addDays(lastDate, k * step.days) : addMonthsToDay(lastDate, k * step.months);
-  const out: string[] = [];
-  for (let k = 0, guard = 0; guard < 2000; k -= 1, guard += 1) {
-    const d = at(k);
-    if (d < from) break;
-    if (d <= to) out.push(d);
-  }
-  for (let k = 1, guard = 0; guard < 2000; k += 1, guard += 1) {
-    const d = at(k);
-    if (d > to) break;
-    if (d >= from) out.push(d);
-  }
-  return out.sort();
-}
-
-/**
- * Pay twice a month: on the last date's day and the day half a month from it (the 1st and 16th,
- * the 15th and 30th), each kept within shorter months. Pure.
- */
-function twiceMonthly(lastDate: string, from: string, to: string): string[] {
-  const day = Number(lastDate.slice(8, 10));
-  const days = [day, day <= 15 ? day + 15 : day - 15];
-  const out: string[] = [];
-  for (const month of listMonths(from.slice(0, 7), to.slice(0, 7))) {
-    const last = Number(lastOfMonth(month).slice(8, 10));
-    for (const d of days) {
-      const date = `${month}-${String(Math.min(d, last)).padStart(2, "0")}`;
-      if (date >= from && date <= to && !out.includes(date)) out.push(date);
-    }
-  }
-  return out.sort();
-}
+// The schedule itself now lives next to `nextAfter`, so the forecast uses it too.
+export { seriesDatesIn };
 
 export type PlanSeries = RecurringSeries & {
   /** The day its charges stop, when the user said it is cancelled. */
@@ -88,7 +31,7 @@ export function activeSeries(db: AppDb, today: string): PlanSeries[] {
 
 /** A plan series' dates in a span, leaving out those on or after its stop. Pure. */
 export function planDatesIn(s: PlanSeries, from: string, to: string): string[] {
-  return seriesDatesIn(s.lastDate, s.cadence, from, to).filter(
+  return seriesDatesIn(s.lastDate, s.cadence, from, to, s.firstDate).filter(
     (d) => s.stopOn === null || d < s.stopOn,
   );
 }

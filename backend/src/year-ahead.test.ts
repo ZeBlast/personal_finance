@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { seriesDatesIn } from "./services/plan-dates.js";
 import { yearAhead } from "./services/year-ahead.service.js";
 import { makeTestApp } from "./test-helpers.js";
-import { addDays, addMonths, firstOfMonth, lastOfMonth } from "./utils/dates.js";
+import { addDays, addMonths, firstOfMonth, lastOfMonth, localToday } from "./utils/dates.js";
 
 const cleanups: Array<() => void> = [];
 afterEach(() => {
@@ -29,7 +29,7 @@ describe("the year ahead", () => {
 
   it("shows yearly costs and extra paychecks, and leaves dismissed series out", async () => {
     // Recurring series are found from recent history, so this test runs on the real clock.
-    const now = new Date().toISOString().slice(0, 10);
+    const now = localToday();
     const thisMonth = now.slice(0, 7);
     const t = makeTestApp();
     cleanups.push(t.cleanup);

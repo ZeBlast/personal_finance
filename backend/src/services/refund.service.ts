@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { transactions } from "../../../drizzle/schema.js";
 import type { AppDb } from "../db/client.js";
-import { addDays } from "../utils/dates.js";
+import { addDays, localToday } from "../utils/dates.js";
 import { AppError, notFound } from "../utils/errors.js";
 import { namesAgree } from "./paypal-mirror.service.js";
 import {
@@ -500,7 +500,7 @@ const REVIEW_TRIES = 5;
  */
 export function refundReview(
   db: AppDb,
-  today: string = new Date().toISOString().slice(0, 10),
+  today: string = localToday(),
 ): Array<{ credit: TransactionDto; suggestion: RefundSuggestion; needsCheck: boolean }> {
   const day = sql`coalesce(t.authorized_date, t.date)`;
   const credits = db.all<{ id: number; text: string }>(sql`

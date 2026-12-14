@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { recurringDismissed } from "../../../drizzle/schema.js";
 import type { AppDb } from "../db/client.js";
-import { addDays } from "../utils/dates.js";
+import { addDays, lastOfMonth, listMonths, localToday } from "../utils/dates.js";
 import { merchantKey } from "../utils/merchant.js";
 import { AppError } from "../utils/errors.js";
 import { NOT_TRANSFER } from "./analytics.service.js";
@@ -104,14 +104,19 @@ export function addMonthsToDay(day: string, months: number): string {
   return target.toISOString().slice(0, 10);
 }
 
-export function nextAfter(lastDate: string, cadence: Cadence): string {
+/**
+ * The next date on a schedule after `lastDate`. One step only: to list several dates, use
+ * `seriesDatesIn`, which counts each from the same day so a month's day never drifts (stepping
+ * month by month from Jan 31 would give Feb 28, then Mar 28 for good). `pairDate`: see there.
+ */
+export function nextAfter(lastDate: string, cadence: Cadence, pairDate?: string): string {
   switch (cadence) {
     case "weekly":
       return addDays(lastDate, 7);
     case "biweekly":
       return addDays(lastDate, 14);
     case "semimonthly":
-      return addDays(lastDate, 15);
+      return twiceMonthly(lastDate, addDays(lastDate, 1), addDays(lastDate, 31), pairDate)[0]!;
     case "monthly":
       return addMonthsToDay(lastDate, 1);
     case "quarterly":
@@ -119,6 +124,67 @@ export function nextAfter(lastDate: string, cadence: Cadence): string {
     case "yearly":
       return addMonthsToDay(lastDate, 12);
   }
+}
+
+const STEP: Record<Cadence, { days: number } | { months: number }> = {
+  weekly: { days: 7 },
+  biweekly: { days: 14 },
+  semimonthly: { days: 15 },
+  monthly: { months: 1 },
+  quarterly: { months: 3 },
+  yearly: { months: 12 },
+};
+
+/**
+ * A series' dates from `from` to `to` (inclusive), on its schedule through `lastDate`: whole
+ * steps back and forth from that day, so a month's day never drifts. For twice a month,
+ * `pairDate` (another date in the series, such as its first) gives the other day of the month
+ * when it is about half a month away, so pay on the 1st and the 15th stays there. Pure.
+ */
+export function seriesDatesIn(
+  lastDate: string,
+  cadence: Cadence,
+  from: string,
+  to: string,
+  pairDate?: string,
+): string[] {
+  if (cadence === "semimonthly") return twiceMonthly(lastDate, from, to, pairDate);
+  const step = STEP[cadence];
+  const at = (k: number): string =>
+    "days" in step ? addDays(lastDate, k * step.days) : addMonthsToDay(lastDate, k * step.months);
+  const out: string[] = [];
+  for (let k = 0, guard = 0; guard < 2000; k -= 1, guard += 1) {
+    const d = at(k);
+    if (d < from) break;
+    if (d <= to) out.push(d);
+  }
+  for (let k = 1, guard = 0; guard < 2000; k += 1, guard += 1) {
+    const d = at(k);
+    if (d > to) break;
+    if (d >= from) out.push(d);
+  }
+  return out.sort();
+}
+
+/**
+ * Pay twice a month: on the last date's day and on the pair date's day when that is 10 to 20
+ * days away (the 1st and 15th), else the day half a month from it (the 1st and 16th, the 15th
+ * and 30th), each kept within shorter months. Pure.
+ */
+function twiceMonthly(lastDate: string, from: string, to: string, pairDate?: string): string[] {
+  const day = Number(lastDate.slice(8, 10));
+  const pair = pairDate === undefined ? NaN : Number(pairDate.slice(8, 10));
+  const apart = Math.abs(pair - day);
+  const days = [day, apart >= 10 && apart <= 20 ? pair : day <= 15 ? day + 15 : day - 15];
+  const out: string[] = [];
+  for (const month of listMonths(from.slice(0, 7), to.slice(0, 7))) {
+    const last = Number(lastOfMonth(month).slice(8, 10));
+    for (const d of days) {
+      const date = `${month}-${String(Math.min(d, last)).padStart(2, "0")}`;
+      if (date >= from && date <= to && !out.includes(date)) out.push(date);
+    }
+  }
+  return out.sort();
 }
 
 export interface RecurringSeries {
@@ -211,7 +277,7 @@ export function buildSeries(rows: Row[], today: string, dismissed: Set<string>):
     // Frequent habits (groceries, coffee) vary in amount; only fixed amounts are subscriptions.
     if (frequent && steady < 0.6) continue;
     const last = occurrences.at(-1)!;
-    const next = nextAfter(last.date, schedule.cadence);
+    const next = nextAfter(last.date, schedule.cadence, occurrences[0]!.date);
     const stepDays = gapDays(last.date, next);
     const lapsed = gapDays(next, today) > Math.max(7, stepDays * 0.5);
 
@@ -264,7 +330,7 @@ export function recurringReport(
   options: { today?: string | undefined; includeDismissed?: boolean | undefined } = {},
 ): RecurringReport {
   const settings = getSettings(db);
-  const today = options.today ?? new Date().toISOString().slice(0, 10);
+  const today = options.today ?? localToday();
   const since = addDays(today, -LOOKBACK_DAYS);
   const rows = db.all<Row>(sql`
     SELECT t.date AS date,

@@ -26,6 +26,7 @@ import { createPlaidService } from "./services/plaid.service.js";
 import { createSyncService } from "./services/sync.service.js";
 import { createApp } from "./app.js";
 import { repairManualBalanceHistories } from "./services/manual-transaction.service.js";
+import { localToday } from "./utils/dates.js";
 
 async function main(): Promise<void> {
   const env = loadEnv();
@@ -101,7 +102,7 @@ async function main(): Promise<void> {
     try {
       const done = updateAllTspAccounts(db);
       if (done.applied > 0) console.log(`TSP: ${done.applied} contribution(s) turned into units`);
-      const today = new Date().toISOString().slice(0, 10);
+      const today = localToday();
       if (done.applied > 0 || today !== historyDay) {
         rebuildAllTspHistories(db, tspAccountIds(db), today);
         historyDay = today;
@@ -169,7 +170,7 @@ async function main(): Promise<void> {
           if (got.prices === 0) return;
           console.log(`fund prices: ${got.prices} new for ${got.days} day(s), to ${got.to}`);
           updateAllTspAccounts(db);
-          rebuildAllTspHistories(db, tspAccountIds(db), new Date().toISOString().slice(0, 10));
+          rebuildAllTspHistories(db, tspAccountIds(db), localToday());
         })
         .catch((error: unknown) =>
           console.error(

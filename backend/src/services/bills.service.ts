@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { accounts, cardBills } from "../../../drizzle/schema.js";
 import type { AppDb } from "../db/client.js";
-import { isRealDate, lastOfMonth } from "../utils/dates.js";
+import { isRealDate, lastOfMonth, localToday } from "../utils/dates.js";
 import { AppError, notFound } from "../utils/errors.js";
 import { listAccounts } from "./account.service.js";
 import { getSettings } from "./settings.service.js";
@@ -130,7 +130,7 @@ export function clearBillSettings(db: AppDb, accountId: number): void {
 /** Every credit card in use, with its latest statement when its dates are set. */
 export function listBills(
   db: AppDb,
-  today: string = new Date().toISOString().slice(0, 10),
+  today: string = localToday(),
 ): CardBill[] {
   if (!isRealDate(today)) throw new AppError(400, "invalid_date", "Use a real day.");
   const environment = getSettings(db).plaidEnvironment;

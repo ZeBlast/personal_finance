@@ -5,7 +5,7 @@ import {
   trackedSubscriptions,
 } from "../../../drizzle/schema.js";
 import type { AppDb } from "../db/client.js";
-import { addDays } from "../utils/dates.js";
+import { addDays, localToday } from "../utils/dates.js";
 import { AppError, notFound } from "../utils/errors.js";
 import { recurringReport } from "./recurring.service.js";
 import { getSettings } from "./settings.service.js";
@@ -49,7 +49,7 @@ function requireSubscription(db: AppDb, id: number) {
 export function paymentHistory(
   db: AppDb,
   id: number,
-  today = new Date().toISOString().slice(0, 10),
+  today = localToday(),
 ): PaymentHistory {
   const row = requireSubscription(db, id);
   let match = row.paymentMatch?.trim() ?? "";
@@ -164,7 +164,7 @@ const PRICE_DAYS = 60;
 /** What is coming up, soonest first, without the items the user dismissed. */
 export function renewalInbox(
   db: AppDb,
-  today = new Date().toISOString().slice(0, 10),
+  today = localToday(),
 ): RenewalItem[] {
   const items: RenewalItem[] = [];
   const within = (date: string | null, kind: RenewalKind): date is string =>

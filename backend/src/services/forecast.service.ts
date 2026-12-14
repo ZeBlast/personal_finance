@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { categories, subscriptionReviews, trackedSubscriptions } from "../../../drizzle/schema.js";
 import type { AppDb } from "../db/client.js";
-import { addDays, addMonths, isRealDate } from "../utils/dates.js";
+import { addDays, addMonths, isRealDate, localToday } from "../utils/dates.js";
 import { budgetMonth } from "./budget.service.js";
 import { capHoldBack } from "./cap-holdback.js";
 import { debtOverview } from "./debt.service.js";
@@ -11,7 +11,7 @@ import { listAccounts } from "./account.service.js";
 import { closingDates, dueAfter, listBills, type CardBill } from "./bills.service.js";
 import { listOccurrences } from "./calendar.service.js";
 import { accountYieldsById, monthlyInterest } from "./interest.service.js";
-import { nextAfter, recurringReport, type Cadence } from "./recurring.service.js";
+import { recurringReport, seriesDatesIn, type Cadence } from "./recurring.service.js";
 import { getSettings } from "./settings.service.js";
 import { pendingManualTransactions, matchesPendingManual } from "./pending-manual.service.js";
 import type { ScenarioAdjustment } from "./scenario.service.js";
@@ -30,6 +30,11 @@ import type { ScenarioAdjustment } from "./scenario.service.js";
  * - The payments still to come on purchases paid in instalments, from the repayments linked so far.
  * - Credit card bills, for cards whose statement dates are set: what is left of the latest statement
  *   on its due day, and the next statement (as charged so far) on the following due day.
+ * - Bills already due and not paid yet: a card bill due today or earlier with something left to
+ *   pay, a recurring charge that was due and has not shown up, and an expected transaction due
+ *   today. Today's balances do not include them, so they are counted on the first day ahead and
+ *   labelled overdue (or due today). A late deposit, such as a paycheck, is not counted on until it
+ *   arrives, so the line never looks safer than it is.
  * - Expected and recurring charges to such a card: on the due day of the bill they will be on, since
  *   that is when they leave the bank account. A card without statement dates has no bills here, so
  *   its charges are left out.
@@ -80,6 +85,8 @@ export interface ForecastEvent {
   /** A charge paid with a card bill: the card's name, and the day it is charged to the card. */
   card?: string;
   chargedOn?: string;
+  /** Due on this day (today or before) and still owed, so it is counted on the first day ahead. */
+  dueOn?: string;
 }
 
 export interface ForecastDay {
@@ -295,7 +302,7 @@ export function cashForecast(
     matched?: Set<number> | undefined;
   } = {},
 ): Forecast {
-  const today = options.today ?? new Date().toISOString().slice(0, 10);
+  const today = options.today ?? localToday();
   if (!isRealDate(today)) throw new AppError(400, "invalid_date", "Use a real day.");
   const span = Math.min(Math.max(options.days ?? 60, 7), MAX_FORECAST_DAYS);
   const end = addDays(today, span);
@@ -344,10 +351,17 @@ export function cashForecast(
   };
 
   const events = new Map<string, ForecastEvent[]>();
+  const tomorrow = addDays(today, 1);
+  /** Something due today or earlier and still owed, as shown on the first day ahead. */
+  const outstanding = (e: ForecastEvent, dueOn: string): ForecastEvent => ({
+    ...e,
+    label: `${e.label} (${dueOn < today ? "overdue" : "due today"})`,
+    dueOn,
+  });
   const allPending = pendingManualTransactions(db, { to: end, currency: settings.currency });
   const pending = allPending.filter((t) => t.accountType === "depository");
   // An overdue pending entry is still outstanding: project it on the first future day.
-  const pendingDate = (date: string): string => (date > today ? date : addDays(today, 1));
+  const pendingDate = (date: string): string => (date > today ? date : tomorrow);
   const projectedPending = pending.map((t) => ({ ...t, date: pendingDate(t.date) }));
   // Spending in a category (what a spending cap counts), by the day the charge is made, even when a
   // card charge's bill is paid after the forecast ends. Goal and interest events have no category.
@@ -391,31 +405,34 @@ export function cashForecast(
     );
   };
 
-  // 1. What the user expects.
-  const planned = listOccurrences(db, addDays(today, 1), end).filter(
-    (o) => o.status === "expected",
-  );
+  // 1. What the user expects. One due today has not happened yet as far as the balances show (the
+  // user marks it done once it has), so it is counted tomorrow. Earlier ones are left out: the app
+  // cannot tell whether a bank-synced one was paid without being marked done.
+  const planned = listOccurrences(db, today, end).filter((o) => o.status === "expected");
   const plannedMerchants = new Set<string>();
   for (const o of planned) {
     const amount = Math.abs(o.amountMinor);
-    const event: ForecastEvent = {
+    const due = o.date > today ? undefined : o.date;
+    const day = due === undefined ? o.date : tomorrow;
+    const base: ForecastEvent = {
       label: o.merchant,
       amountMinor: o.direction === "in" ? amount : -amount,
       source: "expected",
       plannedId: o.plannedId,
       ...(o.categoryId !== null ? { categoryId: o.categoryId } : {}),
     };
+    const event = due === undefined ? base : outstanding(base, due);
     markMatches({ plannedId: o.plannedId });
     const changed = adjustSeries(event, o.date, { plannedId: o.plannedId });
     if (o.accountType === null || o.accountType === "depository") {
-      if (matchesPendingManual(projectedPending, o)) continue;
-      if (changed) add(o.date, changed, event);
-      else record(o.date, event);
+      if (matchesPendingManual(projectedPending, { ...o, date: day })) continue;
+      if (changed) add(day, changed, event);
+      else record(day, event);
     } else {
       const bill = o.accountId === null ? undefined : billByAccount.get(o.accountId);
       if (!bill || matchesPendingManual(allPending, o)) continue;
-      if (changed) addCharge(bill, o.date, changed, event);
-      else record(o.date, event);
+      if (changed) addCharge(bill, day, changed, event);
+      else record(day, event);
     }
     plannedMerchants.add(norm(o.merchant));
   }
@@ -438,13 +455,21 @@ export function cashForecast(
     markMatches({ seriesKey: s.key });
     const stop = stops.get(s.key);
     const amount = s.typicalAmountMinor;
-    for (let d = s.nextExpected, guard = 0; d <= end && guard < 400; d = nextAfter(d, s.cadence)) {
-      guard += 1;
-      if (stop !== undefined && d >= stop) break;
-      if (d <= today) continue;
+    // Every date is counted from the series' last one, so a monthly bill on the 31st stays on the
+    // last day of each month instead of moving to the 28th after February. Dates from the last one
+    // seen through today have not shown up yet: a charge among them is still owed, so it is
+    // counted tomorrow; a deposit only when it is due today.
+    const datesIn = (from: string, to: string): string[] =>
+      seriesDatesIn(s.lastDate, s.cadence, from, to, s.firstDate);
+    const missed = datesIn(addDays(s.lastDate, 1), today)
+      .filter((d) => s.direction === "out" || d === today)
+      .map((d) => ({ due: d, on: tomorrow }));
+    const ahead = datesIn(tomorrow, end).map((d) => ({ due: d, on: d }));
+    for (const { due, on } of [...missed, ...ahead]) {
+      if (stop !== undefined && due >= stop) break;
       if (
-        matchesPendingManual(bill ? allPending : projectedPending, {
-          date: d,
+        matchesPendingManual(bill || due !== on ? allPending : projectedPending, {
+          date: due,
           merchant: s.merchant,
           amountMinor: amount,
           direction: s.direction,
@@ -452,7 +477,7 @@ export function cashForecast(
         })
       )
         continue;
-      const event: ForecastEvent = {
+      const base: ForecastEvent = {
         label: s.merchant,
         amountMinor: s.direction === "in" ? amount : -amount,
         source: "recurring",
@@ -460,10 +485,11 @@ export function cashForecast(
         cadence: s.cadence,
         ...(s.categoryId !== null ? { categoryId: s.categoryId } : {}),
       };
-      const changed = adjustSeries(event, d, { seriesKey: s.key });
-      if (!changed) record(d, event);
-      else if (bill) addCharge(bill, d, changed, event);
-      else add(d, changed, event);
+      const event = due === on ? base : outstanding(base, due);
+      const changed = adjustSeries(event, due, { seriesKey: s.key });
+      if (!changed) record(on, event);
+      else if (bill) addCharge(bill, on, changed, event);
+      else add(on, changed, event);
     }
   }
 
@@ -481,15 +507,18 @@ export function cashForecast(
     }
   }
 
-  // 3. Card bills.
+  // 3. Card bills. One due today or earlier with something left to pay is still owed: tomorrow.
   for (const bill of bills) {
     if (!bill.statement) continue;
-    add(bill.statement.dueOn, {
+    const latest: ForecastEvent = {
       label: `${bill.name} bill`,
       amountMinor: -bill.statement.remainingMinor,
       source: "card_bill",
       accountId: bill.accountId,
-    });
+    };
+    const dueOn = bill.statement.dueOn;
+    if (dueOn > today) add(dueOn, latest);
+    else add(tomorrow, outstanding(latest, dueOn));
     if (bill.next) {
       add(bill.next.dueOn, {
         label: `${bill.name} bill (so far)`,
@@ -559,10 +588,9 @@ export function cashForecast(
     if (a.kind === "one_off") {
       add(a.date, { label: a.label, amountMinor: a.amountMinor, source: "scenario" });
     } else if (a.kind === "recurring") {
-      // Skip ahead past today first, so an old start date still continues on its schedule.
-      let first = a.startDate;
-      while (first <= today) first = nextAfter(first, a.cadence);
-      for (let d = first; d <= end; d = nextAfter(d, a.cadence)) {
+      // Counted from the start date, so an old start still continues on its schedule.
+      const from = a.startDate > today ? a.startDate : tomorrow;
+      for (const d of seriesDatesIn(a.startDate, a.cadence, from, end)) {
         if (a.endDate !== null && d > a.endDate) break;
         add(d, {
           label: a.label,
@@ -632,7 +660,7 @@ export function calendarForecast(
   db: AppDb,
   from: string,
   to: string,
-  today: string = new Date().toISOString().slice(0, 10),
+  today: string = localToday(),
 ): {
   currency: string;
   today: string;

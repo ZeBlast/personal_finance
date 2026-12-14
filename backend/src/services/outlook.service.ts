@@ -1,5 +1,12 @@
 import type { AppDb } from "../db/client.js";
-import { addMonths, firstOfMonth, isRealDate, lastOfMonth, monthOf } from "../utils/dates.js";
+import {
+  addMonths,
+  firstOfMonth,
+  isRealDate,
+  lastOfMonth,
+  localToday,
+  monthOf,
+} from "../utils/dates.js";
 import { AppError } from "../utils/errors.js";
 import { overview, summarize } from "./analytics.service.js";
 import { debtOverview } from "./debt.service.js";
@@ -45,7 +52,7 @@ export function outlookInputs(
   db: AppDb,
   options: { today?: string | undefined } = {},
 ): OutlookInputs {
-  const today = options.today ?? new Date().toISOString().slice(0, 10);
+  const today = options.today ?? localToday();
   if (!isRealDate(today)) throw new AppError(400, "invalid_date", "Use a real day.");
   const settings = getSettings(db);
   const now = overview(db);

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { accounts, balanceSnapshots, transactions } from "../../drizzle/schema.js";
 import { makeTestApp } from "./test-helpers.js";
-import { addDays, mondayOf } from "./utils/dates.js";
+import { addDays, localToday, mondayOf } from "./utils/dates.js";
 
 const cleanups: Array<() => void> = [];
 afterEach(() => {
@@ -14,7 +14,7 @@ function app(): Ctx {
   return t;
 }
 
-const today = new Date().toISOString().slice(0, 10);
+const today = localToday();
 const d = (n: number): string => addDays(today, -n);
 
 function account(

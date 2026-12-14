@@ -1,7 +1,7 @@
 import { and, asc, inArray } from "drizzle-orm";
 import { balanceSnapshots, investmentTransactions } from "../../../drizzle/schema.js";
 import type { AppDb } from "../db/client.js";
-import { addDays, isRealDate } from "../utils/dates.js";
+import { addDays, isRealDate, localToday } from "../utils/dates.js";
 import { AppError } from "../utils/errors.js";
 import { listAccounts } from "./account.service.js";
 import { getSettings } from "./settings.service.js";
@@ -202,7 +202,7 @@ function loadAccounts(db: AppDb): AccountData[] {
 
 export function portfolioReturns(
   db: AppDb,
-  today = new Date().toISOString().slice(0, 10),
+  today = localToday(),
 ): PortfolioReturns {
   if (!isRealDate(today)) throw new AppError(400, "invalid_date", "Use a real day.");
   const accounts = loadAccounts(db);

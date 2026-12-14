@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { linkDemoBank, makeTestApp } from "./test-helpers.js";
-import { addDays } from "./utils/dates.js";
+import { addDays, localToday } from "./utils/dates.js";
 import {
   describeRule,
   nextOccurrences,
@@ -188,7 +188,7 @@ function app() {
 }
 type T = ReturnType<typeof app>;
 
-const today = new Date().toISOString().slice(0, 10);
+const today = localToday();
 const yesterday = addDays(today, -1);
 const tomorrow = addDays(today, 1);
 

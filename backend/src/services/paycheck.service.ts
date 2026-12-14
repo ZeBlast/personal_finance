@@ -1,9 +1,9 @@
 import { sql } from "drizzle-orm";
 import type { AppDb } from "../db/client.js";
-import { addDays } from "../utils/dates.js";
+import { addDays, localToday } from "../utils/dates.js";
 import { countedAccount } from "./account-scope.js";
 import { IS_INCOME, NOT_TRANSFER } from "./analytics.service.js";
-import { classifySchedule, nextAfter, type Cadence } from "./recurring.service.js";
+import { classifySchedule, nextAfter, seriesDatesIn, type Cadence } from "./recurring.service.js";
 import { getSettings } from "./settings.service.js";
 
 /**
@@ -81,17 +81,16 @@ export function findPaychecks(rows: Row[], today: string, year: number): Paychec
     if (typical <= 0 || steady < 0.6) continue;
 
     const lastDate = days.at(-1)!;
-    let next = nextAfter(lastDate, schedule.cadence);
+    const next = nextAfter(lastDate, schedule.cadence, days[0]);
     // Overdue paydays (the bank has not shown them yet) still count as coming.
     const active = next >= addDays(today, -10);
-    // Paydays left in the year: every one after the last paycheck (one a few days late included).
-    let paydaysLeft = 0;
-    if (active) {
-      for (let guard = 0; next <= yearEnd && guard < 60; guard++) {
-        if (next >= yearStart) paydaysLeft += 1;
-        next = nextAfter(next, schedule.cadence);
-      }
-    }
+    // Paydays left in the year: every one after the last paycheck (one a few days late included),
+    // each counted from the last one so a day of the month never drifts.
+    const paydaysLeft = active
+      ? seriesDatesIn(lastDate, schedule.cadence, addDays(lastDate, 1), yearEnd, days[0]).filter(
+          (d) => d >= yearStart,
+        ).length
+      : 0;
     const received = days
       .filter((d) => d >= yearStart && d <= yearEnd)
       .reduce((sum, d) => sum + byDay.get(d)!, 0);
@@ -103,7 +102,7 @@ export function findPaychecks(rows: Row[], today: string, year: number): Paychec
       typicalMinor: typical,
       lastDate,
       lastAmountMinor: byDay.get(lastDate)!,
-      nextExpected: nextAfter(lastDate, schedule.cadence),
+      nextExpected: next,
       occurrences: days.length,
       accountName: named.account,
       receivedThisYearMinor: received,
@@ -120,7 +119,7 @@ export function detectPaychecks(
   options: { year?: number | undefined; today?: string | undefined } = {},
 ): Paycheck[] {
   const settings = getSettings(db);
-  const today = options.today ?? new Date().toISOString().slice(0, 10);
+  const today = options.today ?? localToday();
   const year = options.year ?? Number(today.slice(0, 4));
   // Up to the end of that year, so a past year's paychecks are all there.
   const until = `${year}-12-31` < today ? `${year}-12-31` : today;

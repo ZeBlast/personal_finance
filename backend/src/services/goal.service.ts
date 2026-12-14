@@ -1,7 +1,7 @@
 import { asc, eq } from "drizzle-orm";
 import { goals } from "../../../drizzle/schema.js";
 import type { AppDb } from "../db/client.js";
-import { isRealDate } from "../utils/dates.js";
+import { isRealDate, localToday } from "../utils/dates.js";
 import { AppError, notFound } from "../utils/errors.js";
 import { listAccounts } from "./account.service.js";
 
@@ -254,7 +254,7 @@ function toDtos(rows: Array<typeof goals.$inferSelect>, today: string, db: AppDb
   });
 }
 
-const todayOf = (): string => new Date().toISOString().slice(0, 10);
+const todayOf = (): string => localToday();
 
 function allRows(db: AppDb) {
   return db.select().from(goals).orderBy(asc(goals.id)).all();

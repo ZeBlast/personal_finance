@@ -12,7 +12,7 @@ import { IS_INCOME, NOT_TRANSFER } from "./analytics.service.js";
 import { syncCategoryTransfers } from "./transfer.service.js";
 import { AppError, notFound } from "../utils/errors.js";
 import { merchantKey } from "../utils/merchant.js";
-import { isRealDate } from "../utils/dates.js";
+import { isRealDate, localToday } from "../utils/dates.js";
 
 export const RULE_FIELDS = ["merchant", "name", "recipient", "sender", "plaid_category"] as const;
 export const RULE_OPERATORS = ["equals", "contains", "starts_with", "same_merchant"] as const;
@@ -905,4 +905,4 @@ export function undoBatch(
   });
 }
 
-const todayIso = (): string => new Date().toISOString().slice(0, 10);
+const todayIso = (): string => localToday();

@@ -1,5 +1,5 @@
 import type { AppDb } from "../db/client.js";
-import { addMonths, firstOfMonth, isRealMonth, lastOfMonth } from "../utils/dates.js";
+import { addMonths, firstOfMonth, isRealMonth, lastOfMonth, localToday } from "../utils/dates.js";
 import { AppError } from "../utils/errors.js";
 import { summarize } from "./analytics.service.js";
 import { budgetMonth } from "./budget.service.js";
@@ -50,7 +50,7 @@ export function merchantTrends(
   const settings = getSettings(db);
   const environment = settings.plaidEnvironment;
   const count = Math.max(2, Math.min(MAX_MONTHS, input.months ?? 6));
-  const currentMonth = (input.today ?? new Date().toISOString().slice(0, 10)).slice(0, 7);
+  const currentMonth = (input.today ?? localToday()).slice(0, 7);
   const months = Array.from({ length: count }, (_, i) => addMonths(currentMonth, i - count));
   const query = (month: string) =>
     summarize(db, {
@@ -147,7 +147,7 @@ export function yearReport(db: AppDb, year: number, today?: string): YearReport 
   }
   const settings = getSettings(db);
   const environment = settings.plaidEnvironment;
-  const thisMonth = (today ?? new Date().toISOString().slice(0, 10)).slice(0, 7);
+  const thisMonth = (today ?? localToday()).slice(0, 7);
   const list = Array.from(
     { length: 12 },
     (_, i) => `${year}-${String(i + 1).padStart(2, "0")}`,
