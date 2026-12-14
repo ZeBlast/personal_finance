@@ -20,18 +20,62 @@ const list = (count: number): DashboardList =>
   }) as DashboardList;
 
 describe("dashboard tabs", () => {
-  it("marks the dashboard on show and switches on a click", async () => {
-    const calls = fakeBackend({ "POST /dashboards/2/activate": {} });
+  const tabs = (props: { today?: boolean; onToday?: () => void; onBoard?: () => void } = {}) => {
     const onChanged = vi.fn();
     render(
-      <DashboardSwitcher list={list(2)} disabled={false} onChanged={onChanged} onError={vi.fn()} />,
+      <DashboardSwitcher
+        list={list(2)}
+        disabled={false}
+        today={props.today ?? false}
+        onToday={props.onToday ?? vi.fn()}
+        onBoard={props.onBoard ?? vi.fn()}
+        onChanged={onChanged}
+        onError={vi.fn()}
+      />,
     );
-    expect(screen.getByRole("tab", { name: "Everyday" }).getAttribute("aria-selected")).toBe(
-      "true",
-    );
+    return { onChanged };
+  };
+  const selected = (name: string) =>
+    screen.getByRole("tab", { name }).getAttribute("aria-selected");
+
+  it("marks the dashboard on show and switches on a click", async () => {
+    const calls = fakeBackend({ "POST /dashboards/2/activate": {} });
+    const onBoard = vi.fn();
+    const { onChanged } = tabs({ onBoard });
+    expect(selected("Everyday")).toBe("true");
+    expect(selected("Today")).toBe("false");
     await userEvent.click(screen.getByRole("tab", { name: "Budget" }));
     expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(["POST /dashboards/2/activate"]);
     expect(onChanged).toHaveBeenCalled();
+    expect(onBoard).toHaveBeenCalled();
+  });
+
+  it("puts Today first, and marks it alone while it shows", () => {
+    tabs({ today: true });
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([
+      "Today",
+      "Everyday",
+      "Budget",
+    ]);
+    expect(selected("Today")).toBe("true");
+    expect(selected("Everyday")).toBe("false");
+  });
+
+  it("goes back to the active dashboard from Today without asking the server", async () => {
+    const calls = fakeBackend({});
+    const onBoard = vi.fn();
+    const { onChanged } = tabs({ today: true, onBoard });
+    await userEvent.click(screen.getByRole("tab", { name: "Everyday" }));
+    expect(onBoard).toHaveBeenCalled();
+    expect(onChanged).not.toHaveBeenCalled();
+    expect(calls).toEqual([]);
+  });
+
+  it("shows Today on a click", async () => {
+    const onToday = vi.fn();
+    tabs({ onToday });
+    await userEvent.click(screen.getByRole("tab", { name: "Today" }));
+    expect(onToday).toHaveBeenCalled();
   });
 });
 
