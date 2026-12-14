@@ -132,7 +132,7 @@ describe("settings", () => {
       theme: "system",
       currency: "USD",
       autoSyncIntervalMinutes: 0,
-      plaidEnvironment: "fake",
+      plaidEnvironment: "production",
       plaidDaysRequested: 730,
       autoBackupEnabled: true,
       backupsToKeep: 10,

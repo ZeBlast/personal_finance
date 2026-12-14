@@ -403,8 +403,10 @@ changing the real connection is in this app's code; anyone with the token could 
 
 ## Plaid and demo mode
 
-The app starts in **Demo** mode: the Connect button offers made-up banks, so everything can be tried
-with no Plaid account. In Settings, "Data source" switches to **Plaid Sandbox** or **Production**,
+A new install starts on **Production** (real banks through Plaid), so sample figures never show up
+unasked. **Demo** mode offers made-up banks instead, so everything can be tried with no Plaid account:
+choose it from the welcome card ("Look around first") or in Settings. An install from before this
+default changed, that never picked a source, stays on Demo at its first launch after updating. In Settings, "Data source" switches to **Plaid Sandbox** or **Production**,
 where you enter your Plaid client ID and secret (stored encrypted, never shown again). Each data
 source keeps its own connections. Demo and Plaid Sandbox have been verified end to end (connecting a bank and a brokerage, syncing, and repairing an expired login); Production has not been tried yet.
 

@@ -2,6 +2,7 @@ import { ConfirmHost } from "../components/common/ConfirmHost";
 import { Toaster } from "../components/common/Toaster";
 import { NotFound } from "../components/common/NotFound";
 import { PageErrorBoundary } from "../components/common/PageErrorBoundary";
+import { useEffect } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { DemoBanner } from "../components/layout/DemoBanner";
 import { RemindersHost } from "../components/layout/RemindersHost";
@@ -10,7 +11,10 @@ import { Sidebar } from "../components/layout/Sidebar";
 import { StartupScreen } from "../components/layout/StartupScreen";
 import { StatusBanner } from "../components/layout/StatusBanner";
 import { useBackendStatus, type BackendStatus } from "../hooks/useBackendStatus";
+import { useApi } from "../hooks/useApi";
 import { useTrackPages } from "../hooks/usePreviousPage";
+import { applyTheme } from "../lib/theme";
+import type { Settings } from "../types/api";
 import { areas, LEGACY_PATHS } from "./routes";
 
 /** An old address: opens the page's new one, keeping its filters (`?account=...`) and anchor. */
@@ -29,9 +33,18 @@ export function App() {
   return <Shell status={status} />;
 }
 
+/** Keeps the app light or dark as the Theme setting says, once the settings have loaded. */
+function useThemeSetting(): void {
+  const theme = useApi<Settings>("/settings").data?.theme;
+  useEffect(() => {
+    if (theme) applyTheme(theme);
+  }, [theme]);
+}
+
 function Shell({ status }: { status: BackendStatus }) {
   const { pathname } = useLocation();
   useTrackPages();
+  useThemeSetting();
 
   return (
     <div className="relative flex h-screen overflow-hidden bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">

@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { appSettings } from "../../../drizzle/schema.js";
+import { accounts, appSettings, plaidItems } from "../../../drizzle/schema.js";
 import type { AppDb } from "../db/client.js";
 
 /** Every known setting with its validation and default. Unknown keys are rejected. */
@@ -22,7 +22,10 @@ export const settingsSchema = z.object({
     .int()
     .min(0)
     .max(24 * 60),
-  /** Which Plaid environment the app talks to; `fake` is the built-in demo data. */
+  /**
+   * Which Plaid environment the app talks to; `fake` is the built-in demo data. A new install
+   * starts on real banks, so sample figures only appear when someone asks for them.
+   */
   plaidEnvironment: z.enum(["fake", "sandbox", "production"]),
   /** History length requested for NEW connections (Plaid fixes it when the Item is created). */
   plaidDaysRequested: z.number().int().min(30).max(730),
@@ -115,7 +118,7 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: "system",
   currency: "USD",
   autoSyncIntervalMinutes: 0,
-  plaidEnvironment: "fake",
+  plaidEnvironment: "production",
   plaidDaysRequested: 730,
   autoBackupEnabled: true,
   backupsToKeep: 10,
@@ -172,4 +175,36 @@ export function updateSettings(db: AppDb, patch: SettingsPatch): Settings {
 
 export function deleteSetting(db: AppDb, key: string): void {
   db.delete(appSettings).where(eq(appSettings.key, key)).run();
+}
+
+const SAMPLE_DEFAULT_KEY = "plaid_environment_default_checked_v1";
+
+/**
+ * Until this version a new install started on the sample banks, and a database that never chose a
+ * source still runs on them through that old default. Such a database keeps the sample banks, so
+ * its sample connections don't disappear; a brand-new one gets the new default (real banks).
+ * Runs once, at launch, before anything else writes a setting. Returns true when it kept them.
+ */
+export function keepSampleBanksForEarlierInstalls(db: AppDb): boolean {
+  if (db.select().from(appSettings).where(eq(appSettings.key, SAMPLE_DEFAULT_KEY)).get()) {
+    return false;
+  }
+  const used =
+    db.select({ key: appSettings.key }).from(appSettings).limit(1).get() !== undefined ||
+    db.select({ id: plaidItems.id }).from(plaidItems).limit(1).get() !== undefined ||
+    db.select({ id: accounts.id }).from(accounts).limit(1).get() !== undefined;
+  const chosen =
+    db.select().from(appSettings).where(eq(appSettings.key, "plaidEnvironment")).get() !==
+    undefined;
+  const keep = used && !chosen;
+  const now = new Date().toISOString();
+  db.transaction((tx) => {
+    if (keep) {
+      tx.insert(appSettings)
+        .values({ key: "plaidEnvironment", value: JSON.stringify("fake"), updatedAt: now })
+        .run();
+    }
+    tx.insert(appSettings).values({ key: SAMPLE_DEFAULT_KEY, value: "true", updatedAt: now }).run();
+  });
+  return keep;
 }

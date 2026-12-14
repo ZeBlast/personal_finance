@@ -3,6 +3,7 @@ import { usePersistentState } from "../../hooks/usePersistentState";
 import { useNavigate } from "react-router-dom";
 import { formatMinor } from "../../lib/money";
 import { formatDay } from "../../lib/time";
+import { useDarkMode } from "../../lib/theme";
 import {
   buildModel,
   DEFAULT_OPTIONS,
@@ -109,9 +110,6 @@ function labelAlpha(kind: GraphNode["kind"], scale: number, textFade: number): n
   return Math.max(0, Math.min(1, (scale - from) / (from * 0.6 + 0.05)));
 }
 
-const prefersDark = () =>
-  typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)").matches;
-
 interface Camera {
   x: number;
   y: number;
@@ -165,18 +163,12 @@ export function NetworkGraph({
   const [keptShut, setKeptShut] = useState<ReadonlySet<string>>(new Set());
   const [selected, setSelected] = useState<string | null>(null);
   const [panel, setPanel] = usePersistentState("pf.network.panel", true);
-  const [dark, setDark] = useState(prefersDark);
+  const dark = useDarkMode();
 
+  // Redraw in the other colors when the app turns light or dark.
   useEffect(() => {
-    const mq = window.matchMedia?.("(prefers-color-scheme: dark)");
-    if (!mq) return;
-    const on = () => {
-      setDark(mq.matches);
-      dirty.current = true;
-    };
-    mq.addEventListener("change", on);
-    return () => mq.removeEventListener("change", on);
-  }, []);
+    dirty.current = true;
+  }, [dark]);
 
   const openClusters = useMemo(() => new Set([...pinnedOpen, ...zoomOpen]), [pinnedOpen, zoomOpen]);
   const model = useMemo(
