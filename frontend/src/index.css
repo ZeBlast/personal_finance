@@ -80,6 +80,44 @@
   --color-slate-900: var(--color-ink-900);
   --color-slate-950: var(--color-ink-950);
 
+  /*
+   * Code that still says blue, green or emerald (a branch written before these tokens) gets the
+   * brand and gain colours. Use brand-* and gain-* in new code.
+   */
+  --color-blue-50: var(--color-brand-50);
+  --color-blue-100: var(--color-brand-100);
+  --color-blue-200: var(--color-brand-200);
+  --color-blue-300: var(--color-brand-300);
+  --color-blue-400: var(--color-brand-400);
+  --color-blue-500: var(--color-brand-500);
+  --color-blue-600: var(--color-brand-600);
+  --color-blue-700: var(--color-brand-700);
+  --color-blue-800: var(--color-brand-800);
+  --color-blue-900: var(--color-brand-900);
+  --color-blue-950: var(--color-brand-950);
+  --color-green-50: var(--color-gain-50);
+  --color-green-100: var(--color-gain-100);
+  --color-green-200: var(--color-gain-200);
+  --color-green-300: var(--color-gain-300);
+  --color-green-400: var(--color-gain-400);
+  --color-green-500: var(--color-gain-500);
+  --color-green-600: var(--color-gain-600);
+  --color-green-700: var(--color-gain-700);
+  --color-green-800: var(--color-gain-800);
+  --color-green-900: var(--color-gain-900);
+  --color-green-950: var(--color-gain-950);
+  --color-emerald-50: var(--color-gain-50);
+  --color-emerald-100: var(--color-gain-100);
+  --color-emerald-200: var(--color-gain-200);
+  --color-emerald-300: var(--color-gain-300);
+  --color-emerald-400: var(--color-gain-400);
+  --color-emerald-500: var(--color-gain-500);
+  --color-emerald-600: var(--color-gain-600);
+  --color-emerald-700: var(--color-gain-700);
+  --color-emerald-800: var(--color-gain-800);
+  --color-emerald-900: var(--color-gain-900);
+  --color-emerald-950: var(--color-gain-950);
+
   /* Small controls, then cards, panels and dialogs. */
   --radius-xs: 0.375rem;
   --radius-sm: 0.375rem;

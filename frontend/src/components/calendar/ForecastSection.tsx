@@ -104,7 +104,7 @@ export function ForecastSection({
                   <span className="text-slate-500 dark:text-slate-400">· {SOURCE[e.source]}</span>
                 </span>
                 <span
-                  className={`shrink-0 tabular-nums ${e.amountMinor > 0 ? "text-gain-700 dark:text-gain-400" : ""}`}
+                  className={`shrink-0 tabular-nums ${e.amountMinor > 0 ? "text-green-700 dark:text-green-400" : ""}`}
                 >
                   {e.amountMinor > 0 ? "+" : "−"}
                   {formatMinor(Math.abs(e.amountMinor), c)}
@@ -140,7 +140,7 @@ export function ForecastSection({
               {e.source === "card_bill" && (
                 <div className="text-slate-500 dark:text-slate-400">
                   What the statement leaves to pay, from the card&apos;s{" "}
-                  <Link to="/planning/bills" className="text-brand-600 underline">
+                  <Link to="/planning/bills" className="text-blue-600 underline">
                     bill settings
                   </Link>
                   .
