@@ -36,7 +36,7 @@ function plainStyle(dark: boolean): StyleSpecification {
       {
         id: "background",
         type: "background",
-        paint: { "background-color": dark ? "#0f172a" : "#f1f5f9" },
+        paint: { "background-color": dark ? "#11191c" : "#eff3f3" },
       },
     ],
   };
@@ -46,11 +46,11 @@ const MAX_RINGS = 12;
 /** How long a place takes to fade out, matching `pf-place-out` in index.css. */
 const LEAVE_MS = 450;
 
-/** A colour from grey (stale) to blue (fresh), lighter on a dark map. Pure. */
+/** A colour from grey (stale) to the brand teal (fresh), lighter on a dark map. Pure. */
 function freshColour(fresh: number, dark: boolean): string {
   const saturation = Math.round(15 + 70 * fresh);
   const lightness = dark ? Math.round(55 + 15 * fresh) : Math.round(60 - 12 * fresh);
-  return `hsl(215 ${saturation}% ${lightness}%)`;
+  return `hsl(176 ${saturation}% ${lightness}%)`;
 }
 
 export function PlacesMap({

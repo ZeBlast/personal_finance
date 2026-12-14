@@ -16,14 +16,14 @@ import {
 
 /** Accent colours offered for a widget's left edge. */
 const ACCENTS = [
-  "#2563eb",
-  "#16a34a",
-  "#dc2626",
+  "#2a8f88",
+  "#3a944b",
+  "#d1543b",
   "#d97706",
   "#9333ea",
   "#0891b2",
   "#db2777",
-  "#475569",
+  "#465558",
 ];
 
 const inputClass =
@@ -279,7 +279,7 @@ export function WidgetSettingsDialog({
                 aria-pressed={look.accent === c}
                 onClick={() => setLook((l) => ({ ...l, accent: c }))}
                 className={`h-6 w-6 rounded-full border ${
-                  look.accent === c ? "ring-2 ring-blue-500 ring-offset-1" : ""
+                  look.accent === c ? "ring-2 ring-brand-500 ring-offset-1" : ""
                 } ${c ? "border-transparent" : "border-slate-300 bg-white text-xs dark:border-slate-600 dark:bg-slate-800"}`}
                 style={c ? { backgroundColor: c } : undefined}
               >
@@ -308,7 +308,7 @@ export function WidgetSettingsDialog({
           </button>
           <button
             type="submit"
-            className="rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700"
+            className="rounded-md bg-brand-600 px-3 py-2 text-sm font-medium text-white hover:bg-brand-700"
           >
             Apply
           </button>

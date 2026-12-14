@@ -114,7 +114,7 @@ function SaveForDialog({
           type="button"
           disabled={saving}
           onClick={() => void save()}
-          className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+          className="rounded-md bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
         >
           Start saving
         </button>
@@ -184,7 +184,7 @@ export function YearAheadPage() {
                 </div>
                 <div className="mt-2 space-y-1" aria-hidden="true">
                   <div
-                    className="h-1.5 rounded bg-green-500"
+                    className="h-1.5 rounded bg-gain-500"
                     style={{ width: `${(m.incomeMinor / biggest) * 100}%` }}
                   />
                   <div
@@ -209,7 +209,7 @@ export function YearAheadPage() {
           </ol>
           <p className="flex gap-4 text-xs text-slate-500 dark:text-slate-400">
             <span>
-              <span className="mr-1 inline-block h-1.5 w-3 rounded bg-green-500" />
+              <span className="mr-1 inline-block h-1.5 w-3 rounded bg-gain-500" />
               Coming in
             </span>
             <span>
@@ -252,7 +252,7 @@ export function YearAheadPage() {
                         <button
                           type="button"
                           onClick={() => setSaving(i)}
-                          className="text-xs font-medium text-blue-700 hover:underline dark:text-blue-400"
+                          className="text-xs font-medium text-brand-700 hover:underline dark:text-brand-400"
                         >
                           Save for this
                         </button>

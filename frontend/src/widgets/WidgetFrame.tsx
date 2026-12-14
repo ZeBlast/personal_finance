@@ -68,7 +68,7 @@ export function Stat({
       <div
         className={`text-2xl font-semibold tabular-nums ${
           tone === "good"
-            ? "text-green-700 dark:text-green-400"
+            ? "text-gain-700 dark:text-gain-400"
             : tone === "bad"
               ? "text-red-600 dark:text-red-400"
               : ""

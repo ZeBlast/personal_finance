@@ -11,10 +11,10 @@ import type { CapStatus } from "../../types/analytics";
 
 /** The app's own colours for how a cap stands, flat like its other charts. */
 const STATUS_WATER: Record<CapStatus, { fill: string; stroke: string }> = {
-  ok: { fill: "fill-blue-600", stroke: "stroke-blue-600" },
-  full: { fill: "fill-blue-600", stroke: "stroke-blue-600" },
+  ok: { fill: "fill-brand-600", stroke: "stroke-brand-600" },
+  full: { fill: "fill-brand-600", stroke: "stroke-brand-600" },
   risk: { fill: "fill-amber-500", stroke: "stroke-amber-500" },
-  over: { fill: "fill-red-600", stroke: "stroke-red-600" },
+  over: { fill: "fill-loss-600", stroke: "stroke-loss-600" },
 };
 
 /** One wave repeated for wider than the bucket, with room to slide sideways forever. */

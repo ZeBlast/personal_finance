@@ -146,7 +146,7 @@ function Segmented<T extends string>({
           type="button"
           aria-pressed={value === o.id}
           onClick={() => onChange(o.id)}
-          className={`px-2.5 py-1 ${value === o.id ? "bg-blue-600 text-white" : "hover:bg-slate-100 dark:hover:bg-slate-800"}`}
+          className={`px-2.5 py-1 ${value === o.id ? "bg-brand-600 text-white" : "hover:bg-slate-100 dark:hover:bg-slate-800"}`}
         >
           {o.label}
         </button>
@@ -416,7 +416,7 @@ export function CategoryExplorer() {
                   />
                   <span
                     className="h-2.5 w-2.5 rounded-full"
-                    style={{ backgroundColor: p.color ?? "#94a3b8" }}
+                    style={{ backgroundColor: p.color ?? "#92a2a4" }}
                   />
                   <span className="font-medium">{p.name}</span>
                 </label>
@@ -877,7 +877,7 @@ export function CategoryExplorer() {
                         : "—"}
                     </td>
                     <td
-                      className={`py-1 text-right tabular-nums ${c === null ? "" : c > 0 ? "text-red-600" : "text-green-700 dark:text-green-400"}`}
+                      className={`py-1 text-right tabular-nums ${c === null ? "" : c > 0 ? "text-loss-600" : "text-gain-700 dark:text-gain-400"}`}
                     >
                       {c === null ? "—" : `${c > 0 ? "+" : ""}${c.toFixed(0)}%`}
                     </td>

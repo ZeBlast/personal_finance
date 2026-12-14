@@ -1,6 +1,152 @@
 @import "tailwindcss";
 
 /*
+ * The app's look, in one place. Components use these through Tailwind classes (bg-brand-600,
+ * text-gain-700, rounded-lg, font-figures...), so a change here reaches every screen.
+ *
+ * - brand: a deep teal, the colour of the app's water (the spending bucket, money flowing along
+ *   the cash-flow map). Buttons, links, focus rings, selected tabs.
+ * - ink: the neutral for text, borders and surfaces, a grey with a little of the brand's teal in
+ *   it. Tailwind's slate classes, used all over the app, are pointed at it (see the end of this
+ *   block), so slate-500 and ink-500 are the same colour. New code can use either name.
+ * - gain and loss: money coming in or doing well, money going out or falling short. Calmer than
+ *   traffic-light green and red, and kept apart from the brand so a teal button never reads as
+ *   "income". Tailwind's red stays for errors and anything destructive.
+ * - Corners come in two sizes: small controls (buttons, inputs, chips) and larger cards, panels
+ *   and dialogs. Every rounded-* class maps onto one of the two.
+ * - Fonts: Windows' own Segoe UI for text and Bahnschrift, which ships with Windows 10 and 11, for
+ *   amounts. Both need nothing installed. Every number in the app uses tabular figures, so
+ *   columns of amounts line up digit under digit.
+ */
+@theme {
+  --color-brand-50: #eff9f8;
+  --color-brand-100: #d5f0ec;
+  --color-brand-200: #ade0da;
+  --color-brand-300: #78c8c0;
+  --color-brand-400: #46aba3;
+  --color-brand-500: #2a8f88;
+  --color-brand-600: #1c736e;
+  --color-brand-700: #195d5a;
+  --color-brand-800: #184b49;
+  --color-brand-900: #173f3e;
+  --color-brand-950: #082524;
+
+  --color-ink-50: #f7f9f9;
+  --color-ink-100: #eff3f3;
+  --color-ink-200: #e0e7e7;
+  --color-ink-300: #c8d2d3;
+  --color-ink-400: #92a2a4;
+  --color-ink-500: #637376;
+  --color-ink-600: #465558;
+  --color-ink-700: #334145;
+  --color-ink-800: #1e2a2d;
+  --color-ink-900: #11191c;
+  --color-ink-950: #060c0e;
+
+  --color-gain-50: #f0f8f1;
+  --color-gain-100: #dcf0df;
+  --color-gain-200: #bbe2c1;
+  --color-gain-300: #8ccc97;
+  --color-gain-400: #5bb06a;
+  --color-gain-500: #3a944b;
+  --color-gain-600: #2b7a3b;
+  --color-gain-700: #246232;
+  --color-gain-800: #204e2b;
+  --color-gain-900: #1c4126;
+  --color-gain-950: #0c2413;
+
+  --color-loss-50: #fdf3f1;
+  --color-loss-100: #fbe4df;
+  --color-loss-200: #f6cbc2;
+  --color-loss-300: #eea595;
+  --color-loss-400: #e5806b;
+  --color-loss-500: #d1543b;
+  --color-loss-600: #b8412b;
+  --color-loss-700: #9a3424;
+  --color-loss-800: #7f2e22;
+  --color-loss-900: #6a2a21;
+  --color-loss-950: #39130e;
+
+  /* Slate is the ink scale. */
+  --color-slate-50: var(--color-ink-50);
+  --color-slate-100: var(--color-ink-100);
+  --color-slate-200: var(--color-ink-200);
+  --color-slate-300: var(--color-ink-300);
+  --color-slate-400: var(--color-ink-400);
+  --color-slate-500: var(--color-ink-500);
+  --color-slate-600: var(--color-ink-600);
+  --color-slate-700: var(--color-ink-700);
+  --color-slate-800: var(--color-ink-800);
+  --color-slate-900: var(--color-ink-900);
+  --color-slate-950: var(--color-ink-950);
+
+  /* Small controls, then cards, panels and dialogs. */
+  --radius-xs: 0.375rem;
+  --radius-sm: 0.375rem;
+  --radius: 0.375rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.625rem;
+  --radius-xl: 0.625rem;
+  --radius-2xl: 0.625rem;
+  --radius-3xl: 0.625rem;
+
+  --font-sans:
+    "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial,
+    sans-serif, "Segoe UI Emoji", "Apple Color Emoji";
+  --font-figures:
+    Bahnschrift, "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+}
+
+/*
+ * Surfaces and text that change with light and dark: the page, a raised panel, a field, a
+ * sunken well, body text, quieter text and hairlines. Use them as bg-surface, text-ink-muted,
+ * border-line and so on.
+ */
+:root {
+  --pf-surface: #ffffff;
+  --pf-surface-raised: #ffffff;
+  --pf-surface-sunken: var(--color-ink-50);
+  --pf-text: var(--color-ink-900);
+  --pf-text-muted: var(--color-ink-500);
+  --pf-line: var(--color-ink-200);
+}
+:root.dark {
+  --pf-surface: var(--color-ink-900);
+  --pf-surface-raised: var(--color-ink-800);
+  --pf-surface-sunken: var(--color-ink-950);
+  --pf-text: var(--color-ink-100);
+  --pf-text-muted: var(--color-ink-400);
+  --pf-line: var(--color-ink-700);
+}
+@theme inline {
+  --color-surface: var(--pf-surface);
+  --color-surface-raised: var(--pf-surface-raised);
+  --color-surface-sunken: var(--pf-surface-sunken);
+  --color-ink: var(--pf-text);
+  --color-ink-muted: var(--pf-text-muted);
+  --color-line: var(--pf-line);
+}
+
+/*
+ * Amounts: tabular figures everywhere, so numbers line up in every table and list. Anything marked
+ * as a figure (font-figures, or the tabular-nums class amounts already carry) also takes the
+ * number font.
+ */
+@layer base {
+  html {
+    font-variant-numeric: tabular-nums;
+  }
+}
+@utility font-figures {
+  font-family: var(--font-figures);
+  font-variant-numeric: tabular-nums;
+}
+@utility tabular-nums {
+  font-family: var(--font-figures);
+  font-variant-numeric: tabular-nums;
+}
+
+/*
  * Light or dark follows the Theme setting, not only Windows: lib/theme.ts puts the "dark" class on
  * the page (for "Match system" it follows Windows), and every dark: class and dark style here
  * keys off that class.
@@ -22,13 +168,13 @@
  */
 @layer base {
   :root {
-    --pf-field-bg: #ffffff;
-    --pf-field-fg: #0f172a;
+    --pf-field-bg: var(--pf-surface);
+    --pf-field-fg: var(--pf-text);
   }
 
   :root.dark {
-    --pf-field-bg: #1e293b;
-    --pf-field-fg: #f1f5f9;
+    --pf-field-bg: var(--pf-surface-raised);
+    --pf-field-fg: var(--pf-text);
   }
 
   select,
@@ -39,14 +185,11 @@
   }
 }
 
-/* The page behind the app matches it (slate-900 in dark mode), so nothing black ever shows. */
+/* The page behind the app matches it, so nothing black ever shows. */
 body {
   margin: 0;
-  background-color: #ffffff;
-}
-
-.dark body {
-  background-color: #0f172a;
+  background-color: var(--pf-surface);
+  color: var(--pf-text);
 }
 
 /* The calendar slides to the next or previous month. */
@@ -98,10 +241,10 @@ body {
   }
 }
 :root {
-  --pf-label-halo: #f8fafc;
+  --pf-label-halo: var(--color-ink-50);
 }
 :root.dark {
-  --pf-label-halo: #020617;
+  --pf-label-halo: var(--color-ink-950);
 }
 
 /*
@@ -218,13 +361,23 @@ body {
 }
 /* A placeholder in the shape of content that is still loading. */
 .pf-skeleton {
-  border-radius: 0.375rem;
-  background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
+  border-radius: var(--radius-md);
+  background: linear-gradient(
+    90deg,
+    var(--color-ink-200) 25%,
+    var(--color-ink-100) 50%,
+    var(--color-ink-200) 75%
+  );
   background-size: 200% 100%;
   animation: pf-shimmer 1.4s ease-in-out infinite;
 }
 .dark .pf-skeleton {
-  background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
+  background: linear-gradient(
+    90deg,
+    var(--color-ink-800) 25%,
+    var(--color-ink-700) 50%,
+    var(--color-ink-800) 75%
+  );
   background-size: 200% 100%;
 }
 
@@ -401,15 +554,15 @@ details[open] > :not(summary) {
 
 /* Editing the dashboard: the grid widgets snap to, where a moved widget will land, and its handles. */
 :root {
-  --pf-grid-line: rgb(148 163 184 / 0.22);
+  --pf-grid-line: color-mix(in oklab, var(--color-ink-400) 22%, transparent);
 }
 :root.dark {
-  --pf-grid-line: rgb(148 163 184 / 0.14);
+  --pf-grid-line: color-mix(in oklab, var(--color-ink-400) 14%, transparent);
 }
 .pf-dash-edit .react-grid-item.react-grid-placeholder {
-  background: #3b82f6;
+  background: var(--color-brand-500);
   opacity: 0.2;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-lg);
 }
 .pf-dash-edit .react-grid-item > .react-resizable-handle {
   z-index: 5;
@@ -420,7 +573,7 @@ details[open] > :not(summary) {
   height: 8px;
   border: 0;
   border-radius: 2px;
-  background: #3b82f6;
+  background: var(--color-brand-500);
   opacity: 0;
   transition: opacity 120ms;
 }

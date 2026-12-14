@@ -79,7 +79,7 @@ export default defineWidget({
             </ul>
           </div>
         )}
-        <Link to="/planning/budgets" className="mt-3 inline-block text-xs text-blue-600 underline">
+        <Link to="/planning/budgets" className="mt-3 inline-block text-xs text-brand-600 underline">
           Open spending caps
         </Link>
       </WidgetState>

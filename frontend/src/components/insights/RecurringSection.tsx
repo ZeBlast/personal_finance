@@ -43,7 +43,7 @@ function SeriesRow({
       </td>
       <td className="py-2 pr-3 text-right tabular-nums">
         {series.amountVaries ? "about " : ""}
-        <span className={series.direction === "in" ? "text-green-700 dark:text-green-400" : ""}>
+        <span className={series.direction === "in" ? "text-gain-700 dark:text-gain-400" : ""}>
           {series.direction === "in" ? "+" : ""}
           {money(series.typicalAmountMinor)}
         </span>

@@ -12,7 +12,7 @@ const input =
 const smallButton =
   "rounded border border-slate-300 px-2 py-1 text-xs hover:bg-slate-100 disabled:opacity-60 dark:border-slate-600 dark:hover:bg-slate-700";
 const primary =
-  "rounded bg-blue-600 px-2 py-1 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-60";
+  "rounded bg-brand-600 px-2 py-1 text-xs font-medium text-white hover:bg-brand-700 disabled:opacity-60";
 
 /**
  * Changes one occurrence of a plan (another day, another amount) and says plainly what will and
@@ -209,7 +209,7 @@ export function QuickAddExpected({
               type="button"
               aria-pressed={direction === d}
               onClick={() => setDirection(d)}
-              className={`px-2 py-1 ${direction === d ? "bg-blue-600 text-white" : ""}`}
+              className={`px-2 py-1 ${direction === d ? "bg-brand-600 text-white" : ""}`}
             >
               {d === "out" ? "Money out" : "Money in"}
             </button>

@@ -106,7 +106,7 @@ export function CsvImportDialog({
           Columns, with a header row first: {help.columns}
         </p>
         <details>
-          <summary className="cursor-pointer text-blue-700 dark:text-blue-400">
+          <summary className="cursor-pointer text-brand-700 dark:text-brand-400">
             Show an example
           </summary>
           <pre className="mt-2 overflow-x-auto rounded bg-slate-100 p-2 text-xs dark:bg-slate-900">

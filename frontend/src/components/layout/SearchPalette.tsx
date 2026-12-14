@@ -251,12 +251,12 @@ export function SearchPalette({ onClose }: { onClose: () => void }) {
                 onMouseMove={() => setActive(i)}
                 onClick={() => open(r)}
                 className={`flex w-full items-baseline justify-between gap-3 px-4 py-1.5 text-left text-sm ${
-                  i === active ? "bg-blue-600 text-white" : ""
+                  i === active ? "bg-brand-600 text-white" : ""
                 }`}
               >
                 <span className="truncate font-medium">{r.title}</span>
                 <span
-                  className={`shrink-0 text-xs ${i === active ? "text-blue-100" : "text-slate-500"}`}
+                  className={`shrink-0 text-xs ${i === active ? "text-brand-100" : "text-slate-500"}`}
                 >
                   {r.detail}
                 </span>

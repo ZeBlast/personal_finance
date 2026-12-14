@@ -225,7 +225,7 @@ export function HoldingsEditor({
                     </div>
                   </div>
                   <details className="mt-2">
-                    <summary className="cursor-pointer text-blue-700 dark:text-blue-400">
+                    <summary className="cursor-pointer text-brand-700 dark:text-brand-400">
                       More details (vested amount, price date, identifiers)
                     </summary>
                     <p className="mt-1 text-xs text-slate-500">

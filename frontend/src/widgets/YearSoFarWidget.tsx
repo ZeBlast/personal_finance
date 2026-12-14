@@ -26,7 +26,7 @@ export default defineWidget({
         {data && (
           <>
             <YearMonthsTable months={data.months} money={money} compact />
-            <Link to="/reports/year" className="mt-2 inline-block text-xs text-blue-600 underline">
+            <Link to="/reports/year" className="mt-2 inline-block text-xs text-brand-600 underline">
               See the whole year
             </Link>
           </>

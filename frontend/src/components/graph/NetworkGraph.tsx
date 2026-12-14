@@ -963,7 +963,7 @@ function Details({
               type="button"
               onClick={() => onOpen(single.id)}
               title="Open on the Transactions page"
-              className="text-left font-semibold text-blue-700 hover:underline dark:text-blue-300"
+              className="text-left font-semibold text-brand-700 hover:underline dark:text-brand-300"
             >
               {node.label}
             </button>
@@ -1050,7 +1050,7 @@ function Details({
                     <span className="text-slate-500">{formatDay(t.date)}</span> {t.merchant}
                   </button>
                   <span
-                    className={`shrink-0 tabular-nums ${t.amountMinor < 0 ? "text-green-700 dark:text-green-400" : ""}`}
+                    className={`shrink-0 tabular-nums ${t.amountMinor < 0 ? "text-gain-700 dark:text-gain-400" : ""}`}
                   >
                     {t.amountMinor < 0 ? "+" : "−"}
                     {money(Math.abs(t.amountMinor))}
@@ -1094,9 +1094,9 @@ function Legend() {
   return (
     <ul className="absolute top-3 left-3 space-y-1 rounded-md bg-white/80 px-2 py-1.5 text-xs shadow-sm ring-1 ring-slate-200 dark:bg-slate-800/80 dark:ring-slate-600">
       {item(dot("#a78bfa", 12), "Institution")}
-      {item(dot("#2563eb"), "Account")}
+      {item(dot("#2a8f88"), "Account")}
       {item(
-        <span aria-hidden="true" className="inline-block h-2.5 w-2.5 rotate-45 bg-green-500" />,
+        <span aria-hidden="true" className="inline-block h-2.5 w-2.5 rotate-45 bg-gain-500" />,
         "Income",
       )}
       {item(dot("#f59e0b", 8), "Spending group / transaction")}

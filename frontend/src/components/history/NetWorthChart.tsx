@@ -6,9 +6,9 @@ import type { NetWorthHistory } from "../../types/data";
 /** The server marks a stretch with no recorded balance as a gap from this many days. */
 export const GAP_DAYS = 7;
 
-const NET_COLOR = "#2563eb";
-const ASSET_COLOR = "#16a34a";
-const DEBT_COLOR = "#dc2626";
+const NET_COLOR = "#2a8f88";
+const ASSET_COLOR = "#3a944b";
+const DEBT_COLOR = "#d1543b";
 
 /**
  * Net worth over the days balances were recorded. Dots are real observations, dashed stretches are

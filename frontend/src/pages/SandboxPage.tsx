@@ -599,7 +599,7 @@ function Canvas({
                 </path>
                 <path
                   d={curve(a, b)}
-                  stroke={isSelected ? "#f59e0b" : "#3b82f6"}
+                  stroke={isSelected ? "#f59e0b" : "#2a8f88"}
                   strokeWidth={isSelected ? 3.5 : 2.5}
                   fill="none"
                 />
@@ -609,7 +609,7 @@ function Canvas({
           {pending && ports[`${pending.node}:out:${pending.port}`] && (
             <path
               d={curve(ports[`${pending.node}:out:${pending.port}`]!, pending)}
-              stroke="#94a3b8"
+              stroke="#92a2a4"
               strokeWidth={2}
               strokeDasharray="6 4"
               fill="none"
@@ -754,7 +754,7 @@ function NodeBox({
               data-port={`${node.id}:in:${port.id}`}
               data-in={`${node.id}:${port.id}`}
               title={`Wire into ${port.label}`}
-              className="absolute -left-[15px] h-3.5 w-3.5 rounded-full border-2 border-white bg-blue-500 shadow dark:border-slate-900"
+              className="absolute -left-[15px] h-3.5 w-3.5 rounded-full border-2 border-white bg-brand-500 shadow dark:border-slate-900"
             />
             <span className="text-slate-600 dark:text-slate-300">{port.label}</span>
             <span className="text-slate-400 tabular-nums">
@@ -775,7 +775,7 @@ function NodeBox({
           )}
 
         {node.kind === "result" && (
-          <div className="rounded bg-blue-50 p-2 text-center dark:bg-blue-950">
+          <div className="rounded bg-brand-50 p-2 text-center dark:bg-brand-950">
             <div className="text-lg font-bold tabular-nums">{show(inputs?.["value"])}</div>
             <div className="text-slate-500">per year</div>
             <div className="mt-1 font-semibold tabular-nums">
@@ -795,7 +795,7 @@ function NodeBox({
               data-port={`${node.id}:out:${port.id}`}
               onPointerDown={(e) => onWire(e, port.id)}
               title={`Drag from ${port.label} to an input`}
-              className="absolute -right-[15px] h-3.5 w-3.5 cursor-crosshair rounded-full border-2 border-white bg-emerald-500 shadow dark:border-slate-900"
+              className="absolute -right-[15px] h-3.5 w-3.5 cursor-crosshair rounded-full border-2 border-white bg-gain-500 shadow dark:border-slate-900"
             />
           </div>
         ))}
@@ -904,7 +904,7 @@ export function SandboxPage() {
             onClick={() => choose(value)}
             className={`-mb-px border-b-2 px-3 py-1.5 text-sm ${
               mode === value
-                ? "border-blue-600 font-medium text-blue-700 dark:text-blue-300"
+                ? "border-brand-600 font-medium text-brand-700 dark:text-brand-300"
                 : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
             }`}
           >

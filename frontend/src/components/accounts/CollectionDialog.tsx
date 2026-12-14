@@ -574,7 +574,7 @@ export function CollectionDialog({
           <p
             role={notice.kind === "error" ? "alert" : "status"}
             className={
-              notice.kind === "error" ? "text-red-600" : "text-green-700 dark:text-green-400"
+              notice.kind === "error" ? "text-red-600" : "text-gain-700 dark:text-gain-400"
             }
           >
             {notice.text}

@@ -198,8 +198,8 @@ describe("the sandbox graph", () => {
     const data = newNode("data", "d", 0, 0);
     expect(nodeAccent(expense)).toBe("#eab308");
     expect(nodeAccent(data)).toBe("#eab308"); // "From my data" starts on spending
-    expect(nodeAccent({ ...data, params: { ...data.params, source: "income" } })).toBe("#16a34a");
-    expect(nodeAccent(income)).toBe("#16a34a");
+    expect(nodeAccent({ ...data, params: { ...data.params, source: "income" } })).toBe("#3a944b");
+    expect(nodeAccent(income)).toBe("#3a944b");
   });
 
   it("works out FICA and FERS from pay", () => {

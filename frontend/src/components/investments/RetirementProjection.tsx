@@ -17,8 +17,8 @@ import { inputClass } from "./styles";
 
 const SCENARIOS = [
   { key: "low", label: "Slow growth (4%)", rate: 0.04, color: "#f59e0b" },
-  { key: "mid", label: "Middle (6%)", rate: 0.06, color: "#2563eb" },
-  { key: "high", label: "Strong growth (8%)", rate: 0.08, color: "#16a34a" },
+  { key: "mid", label: "Middle (6%)", rate: 0.06, color: "#2a8f88" },
+  { key: "high", label: "Strong growth (8%)", rate: 0.08, color: "#3a944b" },
 ] as const;
 const INFLATION = 0.025;
 const STORE = "pf.retirement.ages";
@@ -295,8 +295,8 @@ function HistoryRange({
               {(
                 [
                   ["A bad run (1 in 10 do worse)", range.low.at(-1)!, "#f59e0b"],
-                  ["Typical (half do better)", range.middle.at(-1)!, "#2563eb"],
-                  ["A good run (1 in 10 do better)", range.high.at(-1)!, "#16a34a"],
+                  ["Typical (half do better)", range.middle.at(-1)!, "#2a8f88"],
+                  ["A good run (1 in 10 do better)", range.high.at(-1)!, "#3a944b"],
                 ] as const
               ).map(([label, end, color]) => (
                 <tr key={label} className="border-t border-slate-100 dark:border-slate-800">
@@ -319,8 +319,8 @@ function HistoryRange({
           <LineChart
             series={[
               { key: "low", label: "Bad run", color: "#f59e0b", values: range.low },
-              { key: "mid", label: "Typical", color: "#2563eb", values: range.middle },
-              { key: "high", label: "Good run", color: "#16a34a", values: range.high },
+              { key: "mid", label: "Typical", color: "#2a8f88", values: range.middle },
+              { key: "high", label: "Good run", color: "#3a944b", values: range.high },
             ].map((s) => ({
               key: s.key,
               label: s.label,

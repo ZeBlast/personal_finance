@@ -38,7 +38,7 @@ const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 /** How far the wheel must turn before the month changes, and the pause before it can again. */
 
 const selectClass =
-  "rounded-md border border-transparent bg-transparent px-2 py-1 text-lg font-semibold hover:border-slate-300 focus:border-blue-500 dark:hover:border-slate-600 [&>option]:text-sm [&>option]:font-normal";
+  "rounded-md border border-transparent bg-transparent px-2 py-1 text-lg font-semibold hover:border-slate-300 focus:border-brand-500 dark:hover:border-slate-600 [&>option]:text-sm [&>option]:font-normal";
 const navButton =
   "rounded border border-slate-300 px-3 py-1 text-sm hover:bg-slate-100 dark:border-slate-600 dark:hover:bg-slate-800";
 
@@ -609,7 +609,7 @@ function DayCell({
         key,
         name: inst?.institutionName ?? a.institutionName ?? "Kept by hand",
         logo: inst?.logo ?? null,
-        color: inst?.color ?? (a.itemId === null ? "#64748b" : null),
+        color: inst?.color ?? (a.itemId === null ? "#637376" : null),
       });
     }
     return [...seen.values()];
@@ -638,11 +638,11 @@ function DayCell({
       onMouseDown={(e) => {
         if (editing) e.preventDefault();
       }}
-      className={`relative flex min-h-0 touch-none flex-col overflow-hidden text-xs outline-none ${tiny ? "gap-0 px-0.5 py-0.5" : "gap-0.5 px-1 py-1"} focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-inset ${
+      className={`relative flex min-h-0 touch-none flex-col overflow-hidden text-xs outline-none ${tiny ? "gap-0 px-0.5 py-0.5" : "gap-0.5 px-1 py-1"} focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-inset ${
         inside
           ? isEdge
-            ? "bg-blue-100 dark:bg-blue-900"
-            : "bg-blue-50 dark:bg-blue-950"
+            ? "bg-brand-100 dark:bg-brand-900"
+            : "bg-brand-50 dark:bg-brand-950"
           : inMonth
             ? "bg-white hover:bg-slate-50 dark:bg-slate-900 dark:hover:bg-slate-800"
             : "bg-slate-50 text-slate-400 hover:bg-slate-100 dark:bg-slate-950 dark:hover:bg-slate-900"
@@ -745,7 +745,7 @@ function DayCell({
                 key={c.categoryId ?? "none"}
                 title={`${c.name}: ${c.count}`}
                 className={`rounded-full ${full ? "h-3 w-3" : "h-2 w-2"}`}
-                style={{ backgroundColor: c.color ?? "#94a3b8" }}
+                style={{ backgroundColor: c.color ?? "#92a2a4" }}
               />
             ))}
             {day.categories.length > (full ? MAX_DOTS : COMPACT_DOTS) && (
@@ -775,7 +775,7 @@ function DayCell({
                   key={b.key}
                   title={b.name}
                   className={`flex items-center justify-center rounded-full font-bold text-white ring-1 ring-white dark:ring-slate-900 ${full ? "h-6 w-6 text-[11px]" : "h-4 w-4 text-[9px]"}`}
-                  style={{ backgroundColor: b.color ?? "#475569" }}
+                  style={{ backgroundColor: b.color ?? "#465558" }}
                 >
                   {b.key === "manual" ? "✋" : b.name.slice(0, 1).toUpperCase()}
                 </span>
@@ -906,7 +906,7 @@ function DayTotals({ day, density }: { day: CalendarDay; density: CellDensity })
     return (
       <div
         className={`truncate text-center text-[10px] leading-3 font-semibold tabular-nums ${
-          net > 0 ? "text-green-700 dark:text-green-400" : "text-slate-700 dark:text-slate-200"
+          net > 0 ? "text-gain-700 dark:text-gain-400" : "text-slate-700 dark:text-slate-200"
         }`}
         title="Money in less money out"
       >
@@ -922,7 +922,7 @@ function DayTotals({ day, density }: { day: CalendarDay; density: CellDensity })
       </span>
     ),
     day.inflowMinor > 0 && (
-      <span key="in" className="text-green-700 dark:text-green-400">
+      <span key="in" className="text-gain-700 dark:text-gain-400">
         +{money(day.inflowMinor)}
       </span>
     ),

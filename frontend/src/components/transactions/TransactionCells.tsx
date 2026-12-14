@@ -12,7 +12,7 @@ export function AmountCell({ t }: { t: Transaction }) {
   const shown = -t.amountMinor;
   return (
     <span
-      className={`tabular-nums ${shown > 0 ? "font-medium text-green-700 dark:text-green-400" : ""}`}
+      className={`tabular-nums ${shown > 0 ? "font-medium text-gain-700 dark:text-gain-400" : ""}`}
     >
       {shown > 0 ? "+" : ""}
       {formatMinor(shown, t.currency)}
@@ -24,7 +24,7 @@ export function AmountCell({ t }: { t: Transaction }) {
 }
 
 const BADGE_TONE = {
-  green: "text-green-700 dark:text-green-400",
+  green: "text-gain-700 dark:text-gain-400",
   yellow: "text-amber-800 dark:text-amber-400",
   muted: "text-slate-500 dark:text-slate-400",
 } as const;
@@ -72,7 +72,7 @@ export function AccountCell({
       <span
         aria-hidden="true"
         className="mr-2 inline-block h-2.5 w-2.5 shrink-0 rounded-full"
-        style={{ backgroundColor: t.accountColor ?? "#94a3b8" }}
+        style={{ backgroundColor: t.accountColor ?? "#92a2a4" }}
       />
       <span className="truncate">{t.accountName}</span>
     </span>
@@ -113,7 +113,7 @@ export function TransactionTags({ t }: { t: Transaction }) {
   if (t.refundOf) {
     tags.push({
       text: `Refund of ${t.refundOf.merchant}`,
-      className: "bg-emerald-100 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200",
+      className: "bg-gain-100 text-gain-900 dark:bg-gain-950/60 dark:text-gain-200",
       title: `${
         t.refundOf.source === "auto" ? "Found by the app. " : ""
       }Counted against that purchase, in its category and month, not as income.`,
@@ -122,7 +122,7 @@ export function TransactionTags({ t }: { t: Transaction }) {
   if (t.refundedMinor > 0) {
     tags.push({
       text: `Refunded ${formatMinor(t.refundedMinor, t.currency)}`,
-      className: "bg-emerald-100 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200",
+      className: "bg-gain-100 text-gain-900 dark:bg-gain-950/60 dark:text-gain-200",
       title: "Linked refunds give this much back. Totals count only what was kept.",
     });
   }

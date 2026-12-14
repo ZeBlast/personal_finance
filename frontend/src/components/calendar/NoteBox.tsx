@@ -102,7 +102,7 @@ export function NoteBox({
       <div className="h-4 text-xs" aria-live="polite">
         {state === "saving" && <span className="text-slate-500">Saving...</span>}
         {state === "saved" && (
-          <span className="text-green-700 dark:text-green-400">
+          <span className="text-gain-700 dark:text-gain-400">
             {typed.current.trim() === "" ? "Note removed." : "Saved."}
           </span>
         )}

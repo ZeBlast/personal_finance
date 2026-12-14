@@ -109,7 +109,7 @@ export function SavedMaps({
         {current ? "Maps…" : "Save or load…"}
       </button>
       {notice && (
-        <span role="status" className="text-xs text-green-700 dark:text-green-400">
+        <span role="status" className="text-xs text-gain-700 dark:text-gain-400">
           {notice}
         </span>
       )}
@@ -259,7 +259,7 @@ function MapsDialog({
           <button
             type="submit"
             disabled={busy || !name.trim()}
-            className="rounded bg-blue-600 px-3 py-1.5 font-medium text-white disabled:opacity-50"
+            className="rounded bg-brand-600 px-3 py-1.5 font-medium text-white disabled:opacity-50"
           >
             Save
           </button>
@@ -304,7 +304,7 @@ function MapsDialog({
                     <span className="flex-1 truncate">
                       <span className="font-medium">{m.name}</span>
                       {current?.id === m.id && (
-                        <span className="ml-1 text-xs text-blue-600">(loaded)</span>
+                        <span className="ml-1 text-xs text-brand-600">(loaded)</span>
                       )}
                       <span className="block text-xs text-slate-500">
                         saved {formatDay(m.updatedAt.slice(0, 10))}

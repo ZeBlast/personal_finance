@@ -43,7 +43,7 @@ export default defineWidget({
                   <span
                     className={
                       basis.gainMinor >= 0
-                        ? "text-green-700 dark:text-green-400"
+                        ? "text-gain-700 dark:text-gain-400"
                         : "text-red-600 dark:text-red-400"
                     }
                   >
@@ -63,7 +63,7 @@ export default defineWidget({
                   <span
                     aria-hidden="true"
                     className="h-2.5 w-2.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: a.color ?? "#94a3b8" }}
+                    style={{ backgroundColor: a.color ?? "#92a2a4" }}
                   />
                   <span className="truncate">{a.name}</span>
                   {a.isManual && <span className="text-xs text-slate-500">by hand</span>}

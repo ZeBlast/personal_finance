@@ -119,7 +119,7 @@ export default defineWidget({
           <button
             type="submit"
             disabled={busy}
-            className="col-span-2 rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+            className="col-span-2 rounded-md bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
           >
             Check
           </button>
@@ -133,9 +133,7 @@ export default defineWidget({
           <div aria-live="polite" className="space-y-1">
             <p
               className={`font-semibold ${
-                said.ok
-                  ? "text-green-700 dark:text-green-400"
-                  : "text-slate-800 dark:text-slate-100"
+                said.ok ? "text-gain-700 dark:text-gain-400" : "text-slate-800 dark:text-slate-100"
               }`}
             >
               {said.headline}
@@ -151,7 +149,7 @@ export default defineWidget({
                     <button
                       type="button"
                       onClick={() => void makeGoal(p)}
-                      className="shrink-0 text-xs font-medium text-blue-700 hover:underline dark:text-blue-400"
+                      className="shrink-0 text-xs font-medium text-brand-700 hover:underline dark:text-brand-400"
                     >
                       Make it a goal
                     </button>

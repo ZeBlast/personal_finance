@@ -105,7 +105,7 @@ export function CollectionShowcase({
       <span
         aria-hidden="true"
         className="absolute inset-y-0 left-0 w-1.5"
-        style={{ backgroundColor: account.color ?? "#94a3b8" }}
+        style={{ backgroundColor: account.color ?? "#92a2a4" }}
       />
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -121,7 +121,7 @@ export function CollectionShowcase({
             <button
               type="button"
               onClick={() => setBrowsing(true)}
-              className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
+              className="rounded-md bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700"
             >
               View all {c.items.length}
             </button>
@@ -333,7 +333,7 @@ function ShelfItem({ item, onOpen, large }: { item: Item; onOpen: () => void; la
       onClick={onOpen}
       title={`${item.name} · ${money(item.totalValueMinor)}`}
       style={{ background: `hsl(${hue(item.name)} 50% 42%)` }}
-      className={`flex flex-col justify-between rounded-lg border-b-4 border-black/25 p-2.5 text-left text-white shadow-md transition hover:-translate-y-1.5 hover:shadow-xl focus-visible:ring-4 focus-visible:ring-blue-400 focus-visible:outline-none ${
+      className={`flex flex-col justify-between rounded-lg border-b-4 border-black/25 p-2.5 text-left text-white shadow-md transition hover:-translate-y-1.5 hover:shadow-xl focus-visible:ring-4 focus-visible:ring-brand-400 focus-visible:outline-none ${
         large ? "h-36" : "h-24"
       }`}
     >

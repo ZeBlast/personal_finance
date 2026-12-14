@@ -573,7 +573,7 @@ export function TransactionsPage() {
           </span>
           <Link
             to={cameFrom.to}
-            className="font-medium text-blue-700 hover:underline dark:text-blue-300"
+            className="font-medium text-brand-700 hover:underline dark:text-brand-300"
           >
             ← Back to {cameFrom.label}
           </Link>
@@ -606,7 +606,7 @@ export function TransactionsPage() {
                 ? "Add a cash or other account by hand on the Accounts page first"
                 : undefined
             }
-            className="rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+            className="rounded-md bg-brand-600 px-3 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-60"
           >
             Add transaction
           </button>
@@ -647,11 +647,11 @@ export function TransactionsPage() {
             aria-expanded={filtersOpen}
             aria-controls="transaction-filters"
             onClick={() => setFiltersOpen((o) => !o)}
-            className={`${controlClass} inline-flex items-center gap-1.5 ${filtersOpen ? "border-blue-400 dark:border-blue-500" : ""}`}
+            className={`${controlClass} inline-flex items-center gap-1.5 ${filtersOpen ? "border-brand-400 dark:border-brand-500" : ""}`}
           >
             Filter
             {chips.length > 0 && (
-              <span className="rounded-full bg-blue-600 px-1.5 text-xs font-medium text-white">
+              <span className="rounded-full bg-brand-600 px-1.5 text-xs font-medium text-white">
                 {chips.length}
               </span>
             )}
@@ -775,14 +775,14 @@ export function TransactionsPage() {
             {chips.map((c) => (
               <li
                 key={c.key}
-                className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 py-0.5 pr-1 pl-2.5 text-xs text-blue-900 dark:border-blue-900 dark:bg-blue-950/60 dark:text-blue-200"
+                className="inline-flex items-center gap-1 rounded-full border border-brand-200 bg-brand-50 py-0.5 pr-1 pl-2.5 text-xs text-brand-900 dark:border-brand-900 dark:bg-brand-950/60 dark:text-brand-200"
               >
                 {c.label}
                 <button
                   type="button"
                   aria-label={`Remove filter: ${c.label}`}
                   onClick={() => setFilter(c.key, "")}
-                  className="rounded-full px-1 leading-none hover:bg-blue-100 dark:hover:bg-blue-900"
+                  className="rounded-full px-1 leading-none hover:bg-brand-100 dark:hover:bg-brand-900"
                 >
                   ×
                 </button>
@@ -797,7 +797,7 @@ export function TransactionsPage() {
                     setFilters(NO_FILTERS);
                     setPage(1);
                   }}
-                  className="rounded px-2 py-0.5 text-xs text-blue-600 underline dark:text-blue-300"
+                  className="rounded px-2 py-0.5 text-xs text-brand-600 underline dark:text-brand-300"
                 >
                   Clear filters
                 </button>
@@ -815,7 +815,7 @@ export function TransactionsPage() {
       {notice && (
         <p
           role="status"
-          className="flex items-start justify-between gap-3 rounded-md bg-blue-100 px-3 py-2 text-sm text-blue-900 dark:bg-blue-950/60 dark:text-blue-200"
+          className="flex items-start justify-between gap-3 rounded-md bg-brand-100 px-3 py-2 text-sm text-brand-900 dark:bg-brand-950/60 dark:text-brand-200"
         >
           <span>{notice}</span>
           <button
@@ -854,7 +854,7 @@ export function TransactionsPage() {
             <div
               role="toolbar"
               aria-label="Change the selected transactions"
-              className="pf-fade-in sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm dark:border-blue-900 dark:bg-blue-950/60"
+              className="pf-fade-in sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-lg border border-brand-200 bg-brand-50 px-3 py-2 text-sm dark:border-brand-900 dark:bg-brand-950/60"
             >
               <span className="font-medium">{checked.size} selected</span>
               <CategorySelect
@@ -1005,7 +1005,7 @@ export function TransactionsPage() {
                         flash === t.id
                           ? "bg-amber-200 dark:bg-amber-700/50"
                           : highlight === t.id || checked.has(t.id)
-                            ? "bg-blue-50 dark:bg-blue-950/50"
+                            ? "bg-brand-50 dark:bg-brand-950/50"
                             : "hover:bg-slate-50 dark:hover:bg-slate-800/50"
                       }`}
                     >
@@ -1072,7 +1072,7 @@ export function TransactionsPage() {
                                 <span
                                   aria-hidden="true"
                                   className="inline-block h-2 w-2 shrink-0 rounded-full"
-                                  style={{ backgroundColor: p.categoryColor ?? "#94a3b8" }}
+                                  style={{ backgroundColor: p.categoryColor ?? "#92a2a4" }}
                                 />
                                 <span className="truncate">
                                   {p.categoryName ?? "Uncategorized"}
@@ -1090,7 +1090,7 @@ export function TransactionsPage() {
                               className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
                               style={{
                                 backgroundColor: t.category?.color ?? "transparent",
-                                border: t.category?.color ? undefined : "1px solid #94a3b8",
+                                border: t.category?.color ? undefined : "1px solid #92a2a4",
                               }}
                             />
                             <CategorySelect
@@ -1170,7 +1170,7 @@ export function TransactionsPage() {
                           flash === t.id
                             ? "bg-amber-200 dark:bg-[#613519]"
                             : highlight === t.id || checked.has(t.id)
-                              ? "bg-blue-50 dark:bg-[#131e3f]"
+                              ? "bg-brand-50 dark:bg-[#131e3f]"
                               : "bg-white group-hover:bg-slate-50 dark:bg-slate-900 dark:group-hover:bg-[#162032]"
                         }`}
                       >

@@ -23,7 +23,7 @@ export function ProgressBar({
     >
       <div
         className="pf-grow-x h-2 rounded transition-[width] duration-500"
-        style={{ width: `${fill}%`, backgroundColor: over ? "#dc2626" : (color ?? "#2563eb") }}
+        style={{ width: `${fill}%`, backgroundColor: over ? "#d1543b" : (color ?? "#2a8f88") }}
       />
     </div>
   );

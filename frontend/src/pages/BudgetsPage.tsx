@@ -28,7 +28,7 @@ const inputClass =
 const buttonClass =
   "rounded-md border border-slate-300 px-3 py-2 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-600 dark:hover:bg-slate-700";
 const primaryClass =
-  "rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60";
+  "rounded-md bg-brand-600 px-3 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-60";
 
 const editableAmount = (minor: number): string => (minor / 100).toFixed(currencyDigits("USD"));
 
@@ -397,7 +397,7 @@ export function BudgetsPage() {
       {notice && (
         <p
           role={notice.kind === "error" ? "alert" : "status"}
-          className={`rounded-md px-3 py-2 text-sm ${notice.kind === "error" ? "bg-red-100 text-red-900 dark:bg-red-950/60 dark:text-red-200" : "bg-blue-100 text-blue-900 dark:bg-blue-950/60 dark:text-blue-200"}`}
+          className={`rounded-md px-3 py-2 text-sm ${notice.kind === "error" ? "bg-red-100 text-red-900 dark:bg-red-950/60 dark:text-red-200" : "bg-brand-100 text-brand-900 dark:bg-brand-950/60 dark:text-brand-200"}`}
         >
           {notice.text}
         </p>
@@ -427,7 +427,7 @@ export function BudgetsPage() {
                     of <span className="tabular-nums">{money(data.totals.budgetedMinor)}</span> in
                     caps,{" "}
                     <span
-                      className={data.totals.remainingMinor < 0 ? "font-medium text-red-600" : ""}
+                      className={data.totals.remainingMinor < 0 ? "font-medium text-loss-600" : ""}
                     >
                       {data.totals.remainingMinor < 0
                         ? `${money(-data.totals.remainingMinor)} over`
@@ -481,7 +481,7 @@ export function BudgetsPage() {
                     <span
                       aria-hidden="true"
                       className="h-2.5 w-2.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: b.categoryColor ?? "#94a3b8" }}
+                      style={{ backgroundColor: b.categoryColor ?? "#92a2a4" }}
                     />
                     <span className="truncate">{b.categoryName}</span>
                   </Link>
@@ -578,7 +578,7 @@ export function BudgetsPage() {
                         <span
                           aria-hidden="true"
                           className="mr-2 inline-block h-2.5 w-2.5 rounded-full"
-                          style={{ backgroundColor: c.color ?? "#94a3b8" }}
+                          style={{ backgroundColor: c.color ?? "#92a2a4" }}
                         />
                         {c.label}
                       </td>
@@ -591,7 +591,7 @@ export function BudgetsPage() {
                       <td className="py-1 pl-3 text-right">
                         <button
                           type="button"
-                          className="text-xs text-blue-600 underline dark:text-blue-400"
+                          className="text-xs text-brand-600 underline dark:text-brand-400"
                           onClick={() => setForm(c)}
                           aria-label={`Set a cap for ${c.label}`}
                         >

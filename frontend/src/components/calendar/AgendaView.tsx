@@ -179,7 +179,7 @@ export function AgendaView({
             {isFiltered(filters) ? (
               <>
                 Nothing in {MONTH_NAMES[monthIndex]} matches the filters.{" "}
-                <button type="button" className="text-blue-600 underline" onClick={onResetFilters}>
+                <button type="button" className="text-brand-600 underline" onClick={onResetFilters}>
                   Show everything
                 </button>
               </>
@@ -244,20 +244,20 @@ function AgendaDayRows({
         aria-pressed={chosen}
         className={`sticky top-0 z-10 flex w-full flex-wrap items-baseline justify-between gap-2 px-3 py-1.5 text-left text-sm ${
           chosen
-            ? "bg-blue-100 dark:bg-blue-900"
+            ? "bg-brand-100 dark:bg-brand-900"
             : "bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700"
         }`}
       >
         <span className="flex items-center gap-2 font-medium">
           {longDay(day.date)}
           {day.date === today && (
-            <span className="rounded-full bg-blue-600 px-2 text-xs text-white">Today</span>
+            <span className="rounded-full bg-brand-600 px-2 text-xs text-white">Today</span>
           )}
         </span>
         <span className="flex gap-2 text-xs tabular-nums">
           {out > 0 && <span>−{formatMinor(out, "USD")}</span>}
           {inn > 0 && (
-            <span className="text-green-700 dark:text-green-400">+{formatMinor(inn, "USD")}</span>
+            <span className="text-gain-700 dark:text-gain-400">+{formatMinor(inn, "USD")}</span>
           )}
           {open.length > 0 && (
             <span className="text-violet-700 dark:text-violet-300">{open.length} expected</span>
@@ -274,7 +274,7 @@ function AgendaDayRows({
               <span
                 aria-hidden="true"
                 className="h-2.5 w-2.5 shrink-0 rounded-full"
-                style={{ backgroundColor: t.accountColor ?? "#94a3b8" }}
+                style={{ backgroundColor: t.accountColor ?? "#92a2a4" }}
               />
               <span className="truncate">{t.merchant}</span>
               <span className="hidden truncate text-xs text-slate-500 sm:inline dark:text-slate-400">
@@ -287,7 +287,7 @@ function AgendaDayRows({
               )}
             </span>
             <span
-              className={`shrink-0 tabular-nums ${t.amountMinor < 0 ? "font-medium text-green-700 dark:text-green-400" : ""}`}
+              className={`shrink-0 tabular-nums ${t.amountMinor < 0 ? "font-medium text-gain-700 dark:text-gain-400" : ""}`}
             >
               {t.amountMinor < 0 ? "+" : "−"}
               {formatMinor(Math.abs(t.amountMinor), t.currency)}
@@ -337,7 +337,7 @@ function ExpectedRow({ e, today }: { e: CalendarEvent; today: string }) {
         )}
       </span>
       <span
-        className={`shrink-0 tabular-nums ${e.direction === "in" ? "text-green-700 dark:text-green-400" : "text-violet-900 dark:text-violet-200"}`}
+        className={`shrink-0 tabular-nums ${e.direction === "in" ? "text-gain-700 dark:text-gain-400" : "text-violet-900 dark:text-violet-200"}`}
       >
         {e.direction === "in" ? "+" : "−"}
         {formatMinor(e.amountMinor, "USD")}

@@ -244,7 +244,7 @@ export function AnnotatedForecast({
             pathLength={1}
             fill="none"
             strokeWidth={2}
-            className="pf-draw stroke-blue-600 dark:stroke-blue-400"
+            className="pf-draw stroke-brand-600 dark:stroke-brand-400"
           />
           {days.map((d, i) => {
             // The daily cap hold-back shapes the line but is not an event: no dot for it.
@@ -259,7 +259,7 @@ export function AnnotatedForecast({
                 cy={y(d.balanceMinor)}
                 r={4}
                 strokeWidth={2}
-                className={`pf-fade-late stroke-white dark:stroke-slate-900 ${change < 0 ? "fill-red-600 dark:fill-red-400" : "fill-green-600 dark:fill-green-400"}`}
+                className={`pf-fade-late stroke-white dark:stroke-slate-900 ${change < 0 ? "fill-loss-600 dark:fill-loss-400" : "fill-gain-600 dark:fill-gain-400"}`}
               />
             );
           })}
@@ -350,7 +350,7 @@ export function AnnotatedForecast({
         <span className="inline-flex items-center gap-1.5">
           <span
             aria-hidden="true"
-            className="h-2.5 w-2.5 rounded-full bg-green-600 dark:bg-green-400"
+            className="h-2.5 w-2.5 rounded-full bg-gain-600 dark:bg-gain-400"
           />
           Money in
         </span>
@@ -410,7 +410,7 @@ export function AnnotatedForecast({
           {triedLow && (
             <p
               role="status"
-              className={`w-full ${triedLow.balanceMinor < 0 ? "font-medium text-red-700 dark:text-red-400" : "text-slate-600 dark:text-slate-300"}`}
+              className={`w-full ${triedLow.balanceMinor < 0 ? "font-medium text-loss-700 dark:text-loss-400" : "text-slate-600 dark:text-slate-300"}`}
             >
               {triedLow.balanceMinor < 0
                 ? `That takes cash to ${money(triedLow.balanceMinor)} on ${formatDay(triedLow.date)}.`

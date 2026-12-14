@@ -17,7 +17,7 @@ const buttonClass = "rounded border border-slate-300 px-2 py-1 text-xs dark:bord
 const CONFIDENCE: Record<RefundConfidence, { label: string; style: string }> = {
   high: {
     label: "Likely match",
-    style: "bg-emerald-100 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200",
+    style: "bg-gain-100 text-gain-900 dark:bg-gain-950/60 dark:text-gain-200",
   },
   medium: {
     label: "Possible match",

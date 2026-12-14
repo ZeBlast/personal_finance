@@ -217,7 +217,7 @@ export function MerchantGroupsDialog({
               type="button"
               disabled={busy || name.trim() === "" || picked.size === 0}
               onClick={() => void save()}
-              className="rounded bg-blue-600 px-3 py-1.5 font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+              className="rounded bg-brand-600 px-3 py-1.5 font-medium text-white hover:bg-brand-700 disabled:opacity-50"
             >
               {busy ? "Saving..." : editing === null ? "Create group" : "Save group"}
             </button>

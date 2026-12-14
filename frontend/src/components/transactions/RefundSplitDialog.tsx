@@ -76,7 +76,7 @@ export function RefundSplitDialog({
 
   const used = amounts.reduce((n, a) => n + (parseMoneyToMinor(a, t.currency) ?? 0), 0);
   const left = allocation.refundMinor - used;
-  const colorOf = (id: number | null) => categories.find((c) => c.id === id)?.color ?? "#94a3b8";
+  const colorOf = (id: number | null) => categories.find((c) => c.id === id)?.color ?? "#92a2a4";
 
   // In proportion to what is left in each category (what the app does by itself).
   const proportional = () => {
@@ -177,7 +177,7 @@ export function RefundSplitDialog({
             In proportion
           </button>
           <span
-            className={`tabular-nums ${left === 0 ? "text-green-700 dark:text-green-400" : "text-amber-700 dark:text-amber-400"}`}
+            className={`tabular-nums ${left === 0 ? "text-gain-700 dark:text-gain-400" : "text-amber-700 dark:text-amber-400"}`}
           >
             {left === 0
               ? "Adds up"

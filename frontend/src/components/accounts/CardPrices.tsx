@@ -388,7 +388,7 @@ export function PriceHistory({
         <>
           <svg
             viewBox={`-4 -4 ${w + 8} ${h + 8}`}
-            className="h-32 w-full max-w-2xl text-blue-600 dark:text-blue-400"
+            className="h-32 w-full max-w-2xl text-brand-600 dark:text-brand-400"
             role="img"
             aria-label={`From ${formatMinor(values[0]!, currency)} on ${points[0]!.day} to ${formatMinor(values.at(-1)!, currency)} on ${points.at(-1)!.day}`}
           >

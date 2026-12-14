@@ -42,7 +42,7 @@ export interface Combined {
 }
 
 /** Colors for cards that have none of their own, told apart in light and dark. */
-const FALLBACK = ["#2563eb", "#d97706", "#059669", "#db2777", "#7c3aed", "#0891b2", "#65a30d"];
+const FALLBACK = ["#2a8f88", "#d97706", "#059669", "#db2777", "#7c3aed", "#0891b2", "#65a30d"];
 
 /** Each card's color: its own, or one of a fixed few by its place in the list. Pure. */
 export function cardColors(cards: Combined["cards"]): Map<number, string> {
@@ -138,7 +138,7 @@ export function CombinedStatements({
               .join("\n")}
             className={`flex w-28 shrink-0 flex-col justify-end rounded-md border px-2 pt-2 pb-1.5 text-left ${
               i === selected
-                ? "border-blue-600 bg-blue-50 dark:bg-blue-950"
+                ? "border-brand-600 bg-brand-50 dark:bg-brand-950"
                 : "border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
             }`}
           >
@@ -227,7 +227,7 @@ export function CombinedStatements({
                             type="button"
                             onClick={() => onOpenCard(c.accountId, c.end)}
                             title="Open this statement in full"
-                            className="flex items-center gap-2 text-left text-blue-700 hover:underline dark:text-blue-300"
+                            className="flex items-center gap-2 text-left text-brand-700 hover:underline dark:text-brand-300"
                           >
                             <span
                               aria-hidden="true"
@@ -298,7 +298,7 @@ export function CombinedStatements({
                           className="h-full rounded-full"
                           style={{
                             width: `${Math.max(0, (c.spendingMinor / top) * 100)}%`,
-                            backgroundColor: c.color ?? "#64748b",
+                            backgroundColor: c.color ?? "#637376",
                           }}
                         />
                       </div>

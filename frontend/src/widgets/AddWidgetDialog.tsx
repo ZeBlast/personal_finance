@@ -54,7 +54,7 @@ export function AddWidgetDialog({
                         disabled={blocked}
                         onClick={() => onAdd(widget)}
                         aria-label={`Add ${widget.title}`}
-                        className="shrink-0 rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+                        className="shrink-0 rounded-md bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
                       >
                         Add
                       </button>

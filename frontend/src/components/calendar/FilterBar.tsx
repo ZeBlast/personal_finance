@@ -47,7 +47,7 @@ export function FilterBar({
           onClick={() => onChange({ ...filters, [key]: !filters[key] })}
           className={`inline-flex items-center gap-1 rounded-full border px-3 py-0.5 text-xs ${
             filters[key]
-              ? "border-blue-600 bg-blue-600 text-white"
+              ? "border-brand-600 bg-brand-600 text-white"
               : "border-slate-300 text-slate-500 dark:border-slate-600 dark:text-slate-400"
           }`}
         >

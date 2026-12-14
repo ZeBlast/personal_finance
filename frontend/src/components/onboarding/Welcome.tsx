@@ -122,7 +122,7 @@ export function Welcome({ settings, accounts }: { settings: Settings; accounts: 
     return (
       <section
         aria-label="Getting started"
-        className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-blue-200 bg-blue-50/60 px-4 py-2 text-sm dark:border-blue-900 dark:bg-blue-950/30"
+        className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-brand-200 bg-brand-50/60 px-4 py-2 text-sm dark:border-brand-900 dark:bg-brand-950/30"
       >
         <span className="font-medium">
           {complete ? "You're all set" : "Getting started"}
@@ -134,7 +134,7 @@ export function Welcome({ settings, accounts }: { settings: Settings; accounts: 
           <Link
             key={st.key}
             to={st.to}
-            className="text-blue-700 hover:underline dark:text-blue-300"
+            className="text-brand-700 hover:underline dark:text-brand-300"
           >
             {st.title}
             {st.optional ? " (optional)" : ""} →
@@ -163,7 +163,7 @@ export function Welcome({ settings, accounts }: { settings: Settings; accounts: 
   return (
     <section
       aria-labelledby="welcome-heading"
-      className="mb-6 space-y-4 rounded-xl border border-blue-200 bg-blue-50/60 p-5 dark:border-blue-900 dark:bg-blue-950/30"
+      className="mb-6 space-y-4 rounded-xl border border-brand-200 bg-brand-50/60 p-5 dark:border-brand-900 dark:bg-brand-950/30"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -196,7 +196,7 @@ export function Welcome({ settings, accounts }: { settings: Settings; accounts: 
             </p>
             <Link
               to="/settings?show=bank"
-              className="rounded-md bg-blue-600 px-3 py-2 text-center text-sm font-medium text-white hover:bg-blue-700"
+              className="rounded-md bg-brand-600 px-3 py-2 text-center text-sm font-medium text-white hover:bg-brand-700"
             >
               Set up bank connections
             </Link>
@@ -242,7 +242,7 @@ export function Welcome({ settings, accounts }: { settings: Settings; accounts: 
                 aria-hidden="true"
                 className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
                   s.done
-                    ? "bg-green-600 text-white"
+                    ? "bg-gain-600 text-white"
                     : "border border-slate-300 text-slate-500 dark:border-slate-600"
                 }`}
               >
@@ -264,7 +264,7 @@ export function Welcome({ settings, accounts }: { settings: Settings; accounts: 
             {!s.done && (
               <Link
                 to={s.to}
-                className="shrink-0 text-sm font-medium text-blue-700 hover:underline dark:text-blue-300"
+                className="shrink-0 text-sm font-medium text-brand-700 hover:underline dark:text-brand-300"
               >
                 {s.action} →
               </Link>

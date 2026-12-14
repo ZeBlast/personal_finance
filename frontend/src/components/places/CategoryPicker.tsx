@@ -58,7 +58,7 @@ export function CategoryPicker({
         onClick={() => setOpen((o) => !o)}
         className={`flex max-w-56 items-center gap-1 rounded-md border bg-white px-2 py-1 text-sm dark:bg-slate-900 ${
           picked.size > 0
-            ? "border-blue-600 text-blue-800 dark:border-blue-400 dark:text-blue-200"
+            ? "border-brand-600 text-brand-800 dark:border-brand-400 dark:text-brand-200"
             : "border-slate-300 dark:border-slate-600"
         }`}
       >
@@ -73,7 +73,7 @@ export function CategoryPicker({
               type="button"
               disabled={picked.size === 0}
               onClick={() => onChange(new Set())}
-              className="text-blue-700 underline disabled:text-slate-400 disabled:no-underline dark:text-blue-300"
+              className="text-brand-700 underline disabled:text-slate-400 disabled:no-underline dark:text-brand-300"
             >
               All categories
             </button>

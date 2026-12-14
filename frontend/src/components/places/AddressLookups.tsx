@@ -18,7 +18,7 @@ function Outside({ href, children }: { href: string; children: ReactNode }) {
       href={href}
       target="_blank"
       rel="noreferrer"
-      className="text-blue-700 underline dark:text-blue-300"
+      className="text-brand-700 underline dark:text-brand-300"
       onClick={(e) => {
         if (insideTauri) {
           e.preventDefault();
@@ -186,7 +186,7 @@ export function AddressLookups({
               className="h-2 overflow-hidden rounded bg-slate-200 dark:bg-slate-700"
             >
               <div
-                className="h-2 rounded bg-blue-600 transition-[width] duration-700"
+                className="h-2 rounded bg-brand-600 transition-[width] duration-700"
                 style={{ width: `${progress.percent}%` }}
               />
             </div>

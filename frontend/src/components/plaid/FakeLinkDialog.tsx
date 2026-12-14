@@ -44,7 +44,7 @@ export function FakeLinkDialog({ reconnectName, onSuccess, onCancel }: Props) {
           <button
             type="button"
             onClick={() => onSuccess(`public-fake~update~${randomSuffix()}`, null)}
-            className="rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700"
+            className="rounded-md bg-brand-600 px-3 py-2 text-sm font-medium text-white hover:bg-brand-700"
           >
             Sign in
           </button>

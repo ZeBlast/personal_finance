@@ -26,7 +26,7 @@ const REASONS: Record<ReviewReason, string> = {
 function AllClear({ children }: { children: string }) {
   return (
     <p className="text-sm text-slate-500">
-      <span aria-hidden="true" className="text-green-600 dark:text-green-400">
+      <span aria-hidden="true" className="text-gain-600 dark:text-gain-400">
         ✓
       </span>{" "}
       {children}
@@ -146,7 +146,7 @@ export function ReviewPage() {
                   title="See and edit its details"
                   aria-pressed={inspecting?.id === t.id}
                   onClick={() => setInspecting(t)}
-                  className={`min-w-0 flex-1 rounded text-left hover:bg-slate-50 dark:hover:bg-slate-800 ${inspecting?.id === t.id ? "bg-blue-50 dark:bg-blue-950/50" : ""}`}
+                  className={`min-w-0 flex-1 rounded text-left hover:bg-slate-50 dark:hover:bg-slate-800 ${inspecting?.id === t.id ? "bg-brand-50 dark:bg-brand-950/50" : ""}`}
                 >
                   <div className="font-medium hover:underline">
                     {t.merchant}{" "}
@@ -205,7 +205,7 @@ export function ReviewPage() {
                   title="See and edit its details"
                   aria-pressed={inspecting?.id === t.id}
                   onClick={() => setInspecting(t)}
-                  className={`min-w-0 flex-1 rounded text-left hover:bg-slate-50 dark:hover:bg-slate-800 ${inspecting?.id === t.id ? "bg-blue-50 dark:bg-blue-950/50" : ""}`}
+                  className={`min-w-0 flex-1 rounded text-left hover:bg-slate-50 dark:hover:bg-slate-800 ${inspecting?.id === t.id ? "bg-brand-50 dark:bg-brand-950/50" : ""}`}
                 >
                   <div className="font-medium hover:underline">{t.merchant}</div>
                   <div className="text-xs text-slate-500">
@@ -407,7 +407,7 @@ export function ReviewPage() {
 function Amount({ t }: { t: Transaction }) {
   const shown = -t.amountMinor;
   return (
-    <span className={`tabular-nums ${shown > 0 ? "text-green-700 dark:text-green-400" : ""}`}>
+    <span className={`tabular-nums ${shown > 0 ? "text-gain-700 dark:text-gain-400" : ""}`}>
       {shown > 0 ? "+" : ""}
       {formatMinor(shown, t.currency)}
     </span>

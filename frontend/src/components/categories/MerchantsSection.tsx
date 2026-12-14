@@ -170,7 +170,7 @@ export function MerchantsSection({
           className={`rounded-md border px-3 py-2 text-sm ${
             notice.kind === "error"
               ? "border-red-300 bg-red-50 text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200"
-              : "border-green-300 bg-green-50 text-green-900 dark:border-green-800 dark:bg-green-950 dark:text-green-200"
+              : "border-gain-300 bg-gain-50 text-gain-900 dark:border-gain-800 dark:bg-gain-950 dark:text-gain-200"
           }`}
         >
           {notice.text}

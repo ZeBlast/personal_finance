@@ -85,7 +85,7 @@ export function YearMonthsTable({
             >
               <div className="space-y-0.5" aria-hidden="true">
                 <div
-                  className="pf-grow-x h-1.5 rounded-sm bg-green-600 transition-[width] duration-500 dark:bg-green-400"
+                  className="pf-grow-x h-1.5 rounded-sm bg-gain-600 transition-[width] duration-500 dark:bg-gain-400"
                   style={{ width: `${(m.incomeMinor / top) * 100}%` }}
                 />
                 <div
@@ -96,7 +96,7 @@ export function YearMonthsTable({
             </td>
             <td className="py-1 text-right tabular-nums">{money(m.spendingMinor)}</td>
             <td
-              className={`py-1 text-right tabular-nums ${m.savedMinor < 0 ? "text-red-700 dark:text-red-400" : ""}`}
+              className={`py-1 text-right tabular-nums ${m.savedMinor < 0 ? "text-loss-700 dark:text-loss-400" : ""}`}
             >
               {money(m.savedMinor)}
             </td>

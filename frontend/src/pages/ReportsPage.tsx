@@ -20,7 +20,7 @@ export function ReportsPage() {
     if (diff === 0) return <span className="text-slate-500">same as before</span>;
     const good = goodWhenLower ? diff < 0 : diff > 0;
     return (
-      <span className={good ? "text-green-700 dark:text-green-400" : "text-red-600"}>
+      <span className={good ? "text-gain-700 dark:text-gain-400" : "text-red-600"}>
         {diff > 0 ? "+" : "−"}
         {money(Math.abs(diff))} vs {monthLabel(shiftMonth(month, -1))}
       </span>
@@ -136,7 +136,7 @@ export function ReportsPage() {
               <h2 className="font-semibold">Spending caps</h2>
               <Link
                 to="/planning/budgets"
-                className="text-xs text-blue-600 underline dark:text-blue-400"
+                className="text-xs text-brand-600 underline dark:text-brand-400"
               >
                 {data.budgets.count === 0 ? "Set a cap" : "Open spending caps"}
               </Link>
@@ -210,7 +210,7 @@ export function ReportsPage() {
                         <span
                           aria-hidden="true"
                           className="mr-2 inline-block h-2.5 w-2.5 rounded-full"
-                          style={{ backgroundColor: c.color ?? "#94a3b8" }}
+                          style={{ backgroundColor: c.color ?? "#92a2a4" }}
                         />
                         {c.label}
                       </td>
@@ -219,7 +219,7 @@ export function ReportsPage() {
                         {money(c.previousMinor)}
                       </td>
                       <td
-                        className={`py-1 text-right tabular-nums ${c.changeMinor > 0 ? "text-red-600" : c.changeMinor < 0 ? "text-green-700 dark:text-green-400" : ""}`}
+                        className={`py-1 text-right tabular-nums ${c.changeMinor > 0 ? "text-loss-600" : c.changeMinor < 0 ? "text-gain-700 dark:text-gain-400" : ""}`}
                       >
                         {c.changeMinor > 0 ? "+" : c.changeMinor < 0 ? "−" : ""}
                         {money(Math.abs(c.changeMinor))}
@@ -268,7 +268,7 @@ function Card({
   return (
     <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
       <div className="text-xs text-slate-500">{label}</div>
-      <div className={`text-lg font-semibold tabular-nums ${warn ? "text-red-600" : ""}`}>
+      <div className={`text-lg font-semibold tabular-nums ${warn ? "text-loss-600" : ""}`}>
         {value}
       </div>
       {sub && <div className="text-xs">{sub}</div>}
@@ -288,7 +288,7 @@ function CapsVerdict({
   return (
     <>
       {verdict.held}
-      {verdict.over && <span className="text-red-600 dark:text-red-400"> {verdict.over}</span>}
+      {verdict.over && <span className="text-loss-600 dark:text-loss-400"> {verdict.over}</span>}
     </>
   );
 }

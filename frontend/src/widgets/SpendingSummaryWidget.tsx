@@ -52,8 +52,8 @@ export default defineWidget({
                 <span
                   className={
                     difference > 0
-                      ? "font-medium text-red-600 dark:text-red-400"
-                      : "font-medium text-green-700 dark:text-green-400"
+                      ? "font-medium text-loss-600 dark:text-loss-400"
+                      : "font-medium text-gain-700 dark:text-gain-400"
                   }
                 >
                   {difference > 0 ? "▲" : "▼"} {formatMinor(Math.abs(difference), "USD")}

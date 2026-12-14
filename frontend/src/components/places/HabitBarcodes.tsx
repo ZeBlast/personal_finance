@@ -56,7 +56,7 @@ export function HabitBarcodes({
                 y={3}
                 width={2}
                 height={18}
-                className="fill-blue-600 dark:fill-blue-400"
+                className="fill-brand-600 dark:fill-brand-400"
               />
             ))}
           </svg>

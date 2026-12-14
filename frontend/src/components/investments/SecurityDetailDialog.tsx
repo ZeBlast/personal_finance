@@ -31,7 +31,9 @@ function RawRecord({ title, raw }: { title: string; raw: unknown }) {
   if (raw === null || raw === undefined) return null;
   return (
     <details className="rounded border border-slate-200 p-2 text-xs dark:border-slate-700">
-      <summary className="cursor-pointer text-sm text-blue-700 dark:text-blue-400">{title}</summary>
+      <summary className="cursor-pointer text-sm text-brand-700 dark:text-brand-400">
+        {title}
+      </summary>
       <pre className="mt-2 max-h-72 overflow-auto rounded bg-slate-100 p-2 dark:bg-slate-900">
         {JSON.stringify(raw, null, 2)}
       </pre>

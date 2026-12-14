@@ -146,7 +146,7 @@ export function Sidebar() {
       aria-label="Main"
       className="flex w-52 shrink-0 flex-col gap-1 overflow-y-auto border-r border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800"
     >
-      <div className="px-3 py-2 text-sm font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">
+      <div className="px-3 py-2 text-[15px] font-semibold tracking-tight text-brand-700 dark:text-brand-300">
         Personal Finance
       </div>
       <button
@@ -164,7 +164,7 @@ export function Sidebar() {
       </button>
 
       {customizing ? (
-        <div className="rounded-lg border border-blue-200 bg-white p-2 dark:border-blue-900 dark:bg-slate-900">
+        <div className="rounded-lg border border-brand-200 bg-white p-2 dark:border-brand-900 dark:bg-slate-900">
           <p className="px-1 pb-2 text-xs text-slate-600 dark:text-slate-300">
             Drag the handle or use the arrows to reorder. Untick a page to hide it; hidden pages are
             still in Search.
@@ -198,8 +198,8 @@ export function Sidebar() {
                   } ${
                     over === index && dragging !== null && dragging !== index
                       ? dragging < index
-                        ? "shadow-[inset_0_-2px_0_0_#3b82f6]"
-                        : "shadow-[inset_0_2px_0_0_#3b82f6]"
+                        ? "shadow-[inset_0_-2px_0_0_var(--color-brand-500)]"
+                        : "shadow-[inset_0_2px_0_0_var(--color-brand-500)]"
                       : ""
                   }`}
                 >
@@ -255,7 +255,7 @@ export function Sidebar() {
             <button
               type="button"
               onClick={() => setCustomizing(false)}
-              className="rounded-md bg-blue-600 px-3 py-1 text-xs font-medium text-white hover:bg-blue-700"
+              className="rounded-md bg-brand-600 px-3 py-1 text-xs font-medium text-white hover:bg-brand-700"
             >
               Done
             </button>
@@ -272,7 +272,7 @@ export function Sidebar() {
               className={({ isActive }) =>
                 `flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium ${
                   isActive
-                    ? "bg-blue-600 text-white"
+                    ? "bg-brand-600 text-white"
                     : "text-slate-700 hover:bg-slate-200 dark:text-slate-200 dark:hover:bg-slate-700"
                 }`
               }

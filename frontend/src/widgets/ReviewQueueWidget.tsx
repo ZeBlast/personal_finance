@@ -21,7 +21,7 @@ export default defineWidget({
     const loose = useApi<{ total: number }>("/review/uncategorized");
     const tiles = [
       { label: "Worth a look", value: queue.data?.items.length ?? 0, tone: "text-amber-600" },
-      { label: "No category", value: loose.data?.total ?? 0, tone: "text-blue-600" },
+      { label: "No category", value: loose.data?.total ?? 0, tone: "text-brand-600" },
     ];
     return (
       <WidgetState loading={queue.loading || loose.loading} error={queue.error ?? loose.error}>

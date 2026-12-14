@@ -209,7 +209,7 @@ export function TransactionDetail({
             <span
               aria-hidden="true"
               className="mr-2 inline-block h-2.5 w-2.5 rounded-full"
-              style={{ backgroundColor: t.accountColor ?? "#94a3b8" }}
+              style={{ backgroundColor: t.accountColor ?? "#92a2a4" }}
             />
             {t.accountName}
             {t.institutionName ? ` · ${t.institutionName}` : ""}
@@ -292,7 +292,7 @@ export function TransactionDetail({
           {onSplit && (
             <button
               type="button"
-              className="mt-1 text-xs text-blue-700 underline dark:text-blue-400"
+              className="mt-1 text-xs text-brand-700 underline dark:text-brand-400"
               onClick={() =>
                 dirty ? setError("Save or cancel your changes first, then split it.") : onSplit()
               }
@@ -457,7 +457,7 @@ export function TransactionDetail({
           <button
             type="submit"
             disabled={saving}
-            className="rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+            className="rounded-md bg-brand-600 px-3 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-60"
           >
             {saving ? "Saving..." : "Save"}
           </button>

@@ -15,7 +15,7 @@ import type { Account } from "../types/api";
 import type { BillStatus, CardBill } from "../types/planning";
 
 const STATUS: Record<BillStatus, { word: string; Icon: typeof Check; className: string }> = {
-  paid: { word: "Paid", Icon: Check, className: "text-green-700 dark:text-green-400" },
+  paid: { word: "Paid", Icon: Check, className: "text-gain-700 dark:text-gain-400" },
   partial: {
     word: "Partly paid",
     Icon: CircleDot,
@@ -92,7 +92,7 @@ function CardRow({
       onClick={(e) => {
         if (!(e.target as HTMLElement).closest("a, button")) onSelect();
       }}
-      className={`cursor-pointer border-t border-slate-100 dark:border-slate-800 ${selected ? "bg-blue-50 dark:bg-blue-950/40" : "hover:bg-slate-50 dark:hover:bg-slate-800/50"}`}
+      className={`cursor-pointer border-t border-slate-100 dark:border-slate-800 ${selected ? "bg-brand-50 dark:bg-brand-950/40" : "hover:bg-slate-50 dark:hover:bg-slate-800/50"}`}
     >
       <td className="py-1.5 pr-3 pl-2">
         <button
@@ -104,7 +104,7 @@ function CardRow({
           <span
             aria-hidden="true"
             className="h-2.5 w-2.5 shrink-0 rounded-full"
-            style={{ backgroundColor: card.color ?? "#94a3b8" }}
+            style={{ backgroundColor: card.color ?? "#92a2a4" }}
           />
           {card.name}
         </button>
@@ -140,7 +140,7 @@ function CardRow({
             <Link
               to="/planning/bills"
               title="Card bills, under Planning, tracks what has been paid and adds the bill to your forecast."
-              className="text-xs text-blue-700 underline dark:text-blue-300"
+              className="text-xs text-brand-700 underline dark:text-brand-300"
             >
               Count this bill in the forecast
             </Link>
@@ -209,7 +209,7 @@ export function CardStatementsPage() {
       {accounts.data && cards.length === 0 && (
         <p className="text-sm text-slate-500 dark:text-slate-400">
           No credit cards yet.{" "}
-          <Link to="/accounts" className="text-blue-600 underline dark:text-blue-400">
+          <Link to="/accounts" className="text-brand-600 underline dark:text-brand-400">
             Add one under Accounts
           </Link>
           .
@@ -249,7 +249,7 @@ export function CardStatementsPage() {
                       setParams({ card: "all" }, { replace: true });
                     }
                   }}
-                  className={`cursor-pointer border-t border-slate-300 dark:border-slate-600 ${together ? "bg-blue-50 dark:bg-blue-950/40" : "hover:bg-slate-50 dark:hover:bg-slate-800/50"}`}
+                  className={`cursor-pointer border-t border-slate-300 dark:border-slate-600 ${together ? "bg-brand-50 dark:bg-brand-950/40" : "hover:bg-slate-50 dark:hover:bg-slate-800/50"}`}
                 >
                   <td className="py-1.5 pr-3 pl-2">
                     <button

@@ -105,7 +105,7 @@ export function CalendarPage() {
                 onClick={() => setView(value)}
                 className={`px-3 py-2 ${
                   view === value
-                    ? "bg-blue-600 text-white"
+                    ? "bg-brand-600 text-white"
                     : "bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700"
                 }`}
               >
@@ -132,7 +132,7 @@ export function CalendarPage() {
                 onClick={() => setDateBasis(value)}
                 className={`px-3 py-2 ${
                   basis === value
-                    ? "bg-blue-600 text-white"
+                    ? "bg-brand-600 text-white"
                     : "bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700"
                 }`}
               >
@@ -224,7 +224,7 @@ export function CalendarPage() {
         <button
           type="button"
           onClick={() => panel.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
-          className="fixed right-4 bottom-4 z-30 rounded-full bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-lg hover:bg-blue-700 lg:hidden"
+          className="fixed right-4 bottom-4 z-30 rounded-full bg-brand-600 px-4 py-2 text-sm font-medium text-white shadow-lg hover:bg-brand-700 lg:hidden"
         >
           Details for {spanTitle(selection)} ↓
         </button>

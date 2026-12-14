@@ -140,7 +140,7 @@ export function WidgetCard({
       style={look.accent ? { borderLeft: `3px solid ${look.accent}` } : undefined}
       className={`flex h-full flex-col overflow-hidden ${
         editing
-          ? "rounded-lg border border-dashed border-blue-400 bg-white dark:bg-slate-900"
+          ? "rounded-lg border border-dashed border-brand-400 bg-white dark:bg-slate-900"
           : framed
             ? "rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800"
             : ""
@@ -150,7 +150,7 @@ export function WidgetCard({
         hidden={!showHeader}
         className={`widget-drag-handle flex items-center justify-between gap-2 ${
           editing
-            ? "cursor-move border-b border-slate-200 bg-blue-50 px-3 py-1.5 dark:border-slate-700 dark:bg-slate-800"
+            ? "cursor-move border-b border-slate-200 bg-brand-50 px-3 py-1.5 dark:border-slate-700 dark:bg-slate-800"
             : framed
               ? "border-b border-slate-200 px-3 py-2 dark:border-slate-700"
               : "pb-1.5"

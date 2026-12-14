@@ -6,11 +6,11 @@ import { comparisonText, formatMetric, metricValue } from "./SummaryNumberWidget
 describe("a widget's appearance", () => {
   it("reads a title, a hidden title bar and an accent, ignoring anything invalid", () => {
     expect(
-      readAppearance({ _title: "  Groceries  ", _hideHeader: true, _accent: "#16a34a" }),
+      readAppearance({ _title: "  Groceries  ", _hideHeader: true, _accent: "#3a944b" }),
     ).toEqual({
       title: "Groceries",
       hideHeader: true,
-      accent: "#16a34a",
+      accent: "#3a944b",
       frame: "auto",
     });
     expect(readAppearance({ _title: 42, _hideHeader: "yes", _accent: "red" })).toEqual({
@@ -32,11 +32,11 @@ describe("a widget's appearance", () => {
       {},
     );
     expect(
-      appearanceConfig({ title: " Bills ", hideHeader: true, accent: "#2563eb", frame: "auto" }),
+      appearanceConfig({ title: " Bills ", hideHeader: true, accent: "#2a8f88", frame: "auto" }),
     ).toEqual({
       _title: "Bills",
       _hideHeader: true,
-      _accent: "#2563eb",
+      _accent: "#2a8f88",
     });
   });
 });

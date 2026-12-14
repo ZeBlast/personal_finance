@@ -21,8 +21,8 @@ export const cashFlowPath = (month: string): string =>
     rollupToParent: true,
   });
 
-const SAVED = "#16a34a";
-const NEUTRAL = "#94a3b8";
+const SAVED = "#3a944b";
+const NEUTRAL = "#92a2a4";
 const LABEL_HEIGHT = 18;
 
 function bandColor(band: FlowBand, index: number): string {

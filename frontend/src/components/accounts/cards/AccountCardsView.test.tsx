@@ -37,7 +37,7 @@ function account(id: number, name: string, extra: Partial<Account>): Account {
     isManual: false,
     hidden: false,
     countsInTotals: true,
-    color: "#2563eb",
+    color: "#2a8f88",
     creditLimitMinor: null,
     statementClosingDay: null,
     statementDueDay: null,

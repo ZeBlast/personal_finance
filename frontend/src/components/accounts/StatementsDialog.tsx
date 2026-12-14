@@ -159,7 +159,7 @@ export function StatementsPanel({
           type="button"
           disabled={!changed || busy}
           onClick={() => void save()}
-          className="rounded-md bg-blue-600 px-3 py-1.5 font-medium text-white disabled:opacity-50"
+          className="rounded-md bg-brand-600 px-3 py-1.5 font-medium text-white disabled:opacity-50"
         >
           {busy ? "Saving..." : "Save"}
         </button>
@@ -193,13 +193,13 @@ export function StatementsPanel({
                 onClick={() => setSelected(i)}
                 className={`flex w-32 shrink-0 flex-col justify-end rounded-md border px-2 pt-2 pb-1.5 text-left ${
                   i === selected
-                    ? "border-blue-600 bg-blue-50 dark:bg-blue-950"
+                    ? "border-brand-600 bg-brand-50 dark:bg-brand-950"
                     : "border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
                 }`}
               >
                 <span className="mb-1 flex h-12 items-end">
                   <span
-                    className={`w-full rounded-sm ${p.current ? "bg-blue-300" : "bg-blue-500"}`}
+                    className={`w-full rounded-sm ${p.current ? "bg-brand-300" : "bg-brand-500"}`}
                     style={{ height: `${Math.max(4, (p.chargesMinor / most) * 100)}%` }}
                   />
                 </span>
@@ -274,7 +274,7 @@ export function StatementsPanel({
                               className="h-full rounded-full"
                               style={{
                                 width: `${Math.max(0, (c.spendingMinor / top) * 100)}%`,
-                                backgroundColor: c.color ?? "#64748b",
+                                backgroundColor: c.color ?? "#637376",
                               }}
                             />
                           </div>

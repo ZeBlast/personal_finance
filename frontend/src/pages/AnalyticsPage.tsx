@@ -59,7 +59,7 @@ export function AnalyticsPage() {
                 onClick={() => setGranularity(g.value)}
                 className={`px-3 py-2 ${
                   granularity === g.value
-                    ? "bg-blue-600 font-medium text-white"
+                    ? "bg-brand-600 font-medium text-white"
                     : "hover:bg-slate-100 dark:hover:bg-slate-700"
                 }`}
               >
@@ -156,7 +156,7 @@ export function AnalyticsPage() {
                           p.changeMinor === null || p.changeMinor === 0
                             ? "text-slate-500"
                             : p.changeMinor > 0
-                              ? "text-green-700 dark:text-green-400"
+                              ? "text-gain-700 dark:text-gain-400"
                               : "text-red-700 dark:text-red-400"
                         }`}
                       >

@@ -667,7 +667,7 @@ export function isSpendingNode(node: Pick<SandboxNode, "kind" | "params">): bool
 /** A node's colour: its group's, or yellow for spending. Pure. */
 export function nodeAccent(node: Pick<SandboxNode, "kind" | "params">): string {
   if (isSpendingNode(node)) return "#eab308";
-  return { Money: "#16a34a", Math: "#64748b", Taxes: "#dc2626", Results: "#2563eb" }[
+  return { Money: "#3a944b", Math: "#637376", Taxes: "#d1543b", Results: "#2a8f88" }[
     nodeDef(node.kind).group
   ];
 }

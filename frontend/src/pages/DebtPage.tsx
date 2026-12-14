@@ -148,7 +148,7 @@ export function DebtPage() {
                   <dd className="tabular-nums">{money(plan.totalInterestMinor)}</dd>
                 </dl>
                 {base.months !== plan.months && (
-                  <p className="rounded-md bg-green-50 px-3 py-2 text-sm text-green-900 dark:bg-green-950/40 dark:text-green-200">
+                  <p className="rounded-md bg-gain-50 px-3 py-2 text-sm text-gain-900 dark:bg-gain-950/40 dark:text-gain-200">
                     Against the minimums alone ({payoffWhen(base.months)}
                     {base.months !== null &&
                       `, ${money(base.totalInterestMinor)} of interest`}):{" "}
@@ -175,7 +175,7 @@ export function DebtPage() {
                           {" "}
                           <button
                             type="button"
-                            className="text-blue-600 underline"
+                            className="text-brand-600 underline"
                             onClick={() => void countInForecast(extraMinor)}
                           >
                             Use {money(extraMinor)} instead
@@ -373,14 +373,14 @@ function BalanceChart({
             points={line(plan)}
             fill="none"
             strokeWidth={2}
-            className="stroke-blue-600 dark:stroke-blue-400"
+            className="stroke-brand-600 dark:stroke-brand-400"
           />
           <text
             x={planOnLeft ? planEnd : planEnd + 4}
             y={baseline - 6}
             textAnchor={planOnLeft ? "end" : "start"}
             strokeWidth={3}
-            className={`${endText} fill-blue-700 dark:fill-blue-300`}
+            className={`${endText} fill-brand-700 dark:fill-brand-300`}
           >
             {payoffMonthLabel(planMonths, now)}
           </text>
@@ -396,7 +396,7 @@ function BalanceChart({
         </svg>
       </div>
       <figcaption className="text-xs text-slate-500">
-        <span className="text-blue-600">This plan</span> against{" "}
+        <span className="text-brand-600">This plan</span> against{" "}
         <span className="text-slate-400">the minimums only</span>.
       </figcaption>
     </figure>

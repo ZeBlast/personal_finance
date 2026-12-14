@@ -115,12 +115,12 @@ export function statusItems(
 }
 
 const TONE: Record<StatusTone, string> = {
-  good: "border-green-200 dark:border-green-900",
+  good: "border-gain-200 dark:border-gain-900",
   warn: "border-amber-300 dark:border-amber-800",
   bad: "border-red-300 dark:border-red-800",
 };
 const DOT: Record<StatusTone, string> = {
-  good: "bg-green-500",
+  good: "bg-gain-500",
   warn: "bg-amber-500",
   bad: "bg-red-500",
 };
@@ -141,7 +141,10 @@ export function StatusOverview() {
           <div className="mt-1 font-semibold">{item.value}</div>
           <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">{item.detail}</p>
           {item.action && (
-            <Link to={item.action.to} className="mt-1 inline-block text-xs text-blue-600 underline">
+            <Link
+              to={item.action.to}
+              className="mt-1 inline-block text-xs text-brand-600 underline"
+            >
               {item.action.label}
             </Link>
           )}

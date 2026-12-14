@@ -89,7 +89,7 @@ function EssentialsDialog({
           type="button"
           disabled={saving}
           onClick={() => void save()}
-          className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+          className="rounded-md bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
         >
           Save
         </button>
@@ -125,7 +125,7 @@ export default defineWidget({
             <div>
               <div
                 className={`text-2xl font-semibold tabular-nums ${
-                  text.tone === "good" ? "text-green-700 dark:text-green-400" : ""
+                  text.tone === "good" ? "text-gain-700 dark:text-gain-400" : ""
                 }`}
               >
                 {text.headline}
@@ -141,7 +141,7 @@ export default defineWidget({
                 value={Math.min(data.months, target)}
                 max={target}
                 label="Safety net, in months"
-                color={text.tone === "good" ? "#16a34a" : "#d97706"}
+                color={text.tone === "good" ? "#3a944b" : "#d97706"}
               />
             )}
             <p className="text-sm text-slate-600 dark:text-slate-300">{text.detail}</p>
@@ -150,7 +150,7 @@ export default defineWidget({
               onClick={() => setChoosing(true)}
               // Until the saved choices load, saving would start from none and clear them.
               disabled={!settings.data}
-              className="mt-auto self-start text-sm font-medium text-blue-700 hover:underline disabled:opacity-50 dark:text-blue-400"
+              className="mt-auto self-start text-sm font-medium text-brand-700 hover:underline disabled:opacity-50 dark:text-brand-400"
             >
               {data.basis === "essential" ? "Change essentials" : "Choose essentials"}
             </button>

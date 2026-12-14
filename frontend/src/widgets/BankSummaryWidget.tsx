@@ -74,7 +74,7 @@ export default defineWidget({
                 <span className="flex min-w-0 items-center gap-2">
                   <span
                     className="h-2.5 w-2.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: a.color ?? "#94a3b8" }}
+                    style={{ backgroundColor: a.color ?? "#92a2a4" }}
                   />
                   <span className="truncate">{a.name}</span>
                 </span>

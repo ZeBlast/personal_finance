@@ -14,15 +14,15 @@ import { defineWidget } from "./types";
 const SERIES = {
   spending: {
     label: "Spending",
-    color: "#ef4444",
+    color: "#d1543b",
     pick: (r: Summary["rows"][number]) => r.spendingMinor,
   },
   income: {
     label: "Income",
-    color: "#16a34a",
+    color: "#3a944b",
     pick: (r: Summary["rows"][number]) => r.incomeMinor,
   },
-  net: { label: "Net", color: "#2563eb", pick: (r: Summary["rows"][number]) => r.netMinor },
+  net: { label: "Net", color: "#2a8f88", pick: (r: Summary["rows"][number]) => r.netMinor },
 } as const;
 type SeriesKey = keyof typeof SERIES;
 
@@ -150,7 +150,7 @@ export default defineWidget({
                 format={money}
                 formatAxis={short}
                 {...(config.show === "net"
-                  ? { colorFor: (v: number) => (v >= 0 ? "#16a34a" : "#ef4444") }
+                  ? { colorFor: (v: number) => (v >= 0 ? "#3a944b" : "#d1543b") }
                   : {})}
               />
             )}

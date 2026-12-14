@@ -108,7 +108,7 @@ export function MerchantGroupField({
           : "Group merchants that are one place under several names (such as Amazon's). Every transaction of a grouped merchant shows the group's name."}
       </p>
       {done && (
-        <p role="status" className="mt-1 text-xs text-green-700 dark:text-green-400">
+        <p role="status" className="mt-1 text-xs text-gain-700 dark:text-gain-400">
           {done}
         </p>
       )}

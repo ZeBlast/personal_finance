@@ -166,7 +166,7 @@ export function GoalsPage() {
               className="h-3 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700"
             >
               <div
-                className={`h-full rounded-full ${g.reached ? "bg-green-600" : g.overdue ? "bg-amber-500" : "bg-blue-600"}`}
+                className={`h-full rounded-full ${g.reached ? "bg-gain-600" : g.overdue ? "bg-amber-500" : "bg-brand-600"}`}
                 style={{ width: `${g.percent}%` }}
               />
             </div>
@@ -176,7 +176,7 @@ export function GoalsPage() {
             </div>
             <p className="text-sm">
               {g.reached ? (
-                <span className="font-medium text-green-700 dark:text-green-400">Reached.</span>
+                <span className="font-medium text-gain-700 dark:text-gain-400">Reached.</span>
               ) : g.overdue ? (
                 <span className="text-amber-700 dark:text-amber-400">
                   The date has passed with {money(g.remainingMinor)} to go.

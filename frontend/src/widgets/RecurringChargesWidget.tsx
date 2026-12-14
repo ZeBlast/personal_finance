@@ -79,7 +79,7 @@ export default defineWidget({
                       </span>
                     </span>
                     <span
-                      className={`shrink-0 tabular-nums ${u.direction === "in" ? "text-green-700 dark:text-green-400" : ""}`}
+                      className={`shrink-0 tabular-nums ${u.direction === "in" ? "text-gain-700 dark:text-gain-400" : ""}`}
                     >
                       {u.direction === "in" ? "+" : ""}
                       {money(u.amountMinor)}

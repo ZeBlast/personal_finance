@@ -99,7 +99,7 @@ export default defineWidget({
               </span>
             </div>
             <p
-              className={`text-xs ${(data.changePercent ?? 0) > 15 ? "text-red-600 dark:text-red-400" : "text-slate-500"}`}
+              className={`text-xs ${(data.changePercent ?? 0) > 15 ? "text-loss-600 dark:text-loss-400" : "text-slate-500"}`}
             >
               {paceText(data)} {usualText(data, money)}
               {data.leftOut && data.leftOut.length > 0 && ` ${leftOutNote(data.leftOut)}`}
@@ -108,7 +108,7 @@ export default defineWidget({
               {data.months.map((m, i) => (
                 <div key={m.month} className="flex flex-1 flex-col items-center gap-0.5">
                   <div
-                    className={`w-full rounded-t ${i === data.months.length - 1 ? "bg-blue-600" : "bg-slate-300 dark:bg-slate-600"}`}
+                    className={`w-full rounded-t ${i === data.months.length - 1 ? "bg-brand-600" : "bg-slate-300 dark:bg-slate-600"}`}
                     style={{ height: `${Math.max(2, (m.spentMinor / most) * 48)}px` }}
                     title={`${monthShort(m.month)}: ${money(m.spentMinor)}`}
                   />

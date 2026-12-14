@@ -325,7 +325,7 @@ export function PlannedDialog({
                       onClick={() => toggleDay(d.value)}
                       className={`h-8 w-8 rounded-full border text-xs font-medium ${
                         on
-                          ? "border-blue-600 bg-blue-600 text-white"
+                          ? "border-brand-600 bg-brand-600 text-white"
                           : "border-slate-300 hover:bg-slate-100 dark:border-slate-600 dark:hover:bg-slate-700"
                       }`}
                     >

@@ -211,7 +211,7 @@ function CategorySplitDialog({ transaction: t, categories, onSaved, onClose }: S
   };
   const percentTotal = percents.reduce((n, x) => n + (Number(x) || 0), 0);
   const colorOf = (categoryId: string) =>
-    categories.find((c) => String(c.id) === categoryId)?.color ?? "#94a3b8";
+    categories.find((c) => String(c.id) === categoryId)?.color ?? "#92a2a4";
 
   async function save(body: { parts: unknown[] }): Promise<void> {
     setBusy(true);
@@ -248,7 +248,7 @@ function CategorySplitDialog({ transaction: t, categories, onSaved, onClose }: S
           its own category.
         </p>
         {reimbursed > 0 && (
-          <p className="rounded-md bg-blue-50 px-3 py-2 text-blue-900 dark:bg-blue-950 dark:text-blue-200">
+          <p className="rounded-md bg-brand-50 px-3 py-2 text-brand-900 dark:bg-brand-950 dark:text-brand-200">
             {formatMinor(reimbursed, t.currency)} of the {formatMinor(sizeOf(t), t.currency)} was
             reimbursed, so only what you kept is split, into your own categories. The reimbursement
             keeps its own category and isn&apos;t counted again anywhere.
@@ -273,7 +273,7 @@ function CategorySplitDialog({ transaction: t, categories, onSaved, onClose }: S
                 role="radio"
                 aria-checked={mode === m}
                 onClick={() => switchMode(m)}
-                className={`px-3 py-1.5 ${mode === m ? "bg-blue-600 text-white" : "hover:bg-slate-50 dark:hover:bg-slate-800"}`}
+                className={`px-3 py-1.5 ${mode === m ? "bg-brand-600 text-white" : "hover:bg-slate-50 dark:hover:bg-slate-800"}`}
               >
                 {m === "amount" ? "Dollars" : "Percent"}
               </button>
@@ -402,7 +402,7 @@ function CategorySplitDialog({ transaction: t, categories, onSaved, onClose }: S
             )}
           </div>
           <span
-            className={`tabular-nums ${left === 0 ? "text-green-700 dark:text-green-400" : "text-amber-700 dark:text-amber-400"}`}
+            className={`tabular-nums ${left === 0 ? "text-gain-700 dark:text-gain-400" : "text-amber-700 dark:text-amber-400"}`}
           >
             {left === 0
               ? "Adds up"
