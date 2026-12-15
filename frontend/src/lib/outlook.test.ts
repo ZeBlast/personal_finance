@@ -16,6 +16,7 @@ const inputs = (over: Partial<OutlookInputs>): OutlookInputs => ({
   debtBalances: [0],
   debtFreeMonths: 0,
   debtOutsidePlanMinor: 0,
+  debtPaidInFullMinor: 0,
   debtPayments: { cardMinor: 0, loanMinor: 0 },
   goals: [],
   ...over,
@@ -86,6 +87,15 @@ describe("projectOutlook, after review", () => {
     );
     expect(p.points.map((x) => x.mid)).toEqual([20_000, 20_000, 20_000]);
     expect(p.debtFreeYear).toBeNull();
+  });
+
+  it("takes off what is owed on cards paid in full, without counting it as lasting debt", () => {
+    const p = projectOutlook(
+      inputs({ cashMinor: 50_000, debtMinor: 30_000, debtPaidInFullMinor: 30_000 }),
+      { ...opts, years: 2 },
+    );
+    expect(p.points.map((x) => x.mid)).toEqual([20_000, 20_000, 20_000]);
+    expect(p.debtFreeYear).toBe(0);
   });
 
   it("saves only what card payments leave, until the cards are paid off", () => {

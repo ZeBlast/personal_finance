@@ -107,6 +107,14 @@ export const accounts = sqliteTable(
     /** For a credit card: the day of the month its payment is due, after the statement closes. */
     statementDueDay: integer("statement_due_day"),
     /**
+     * For a credit card: how the user pays it each month, which the cash forecast and the debt
+     * payoff plan both follow. `full` (the whole statement), `minimum` (the minimum payment), or
+     * `fixed` (`paymentFixedMinor` a month, or the minimum when that is more).
+     */
+    paymentPlan: text("payment_plan").notNull().default("full"),
+    /** For a `fixed` payment plan: the amount paid each month. */
+    paymentFixedMinor: integer("payment_fixed_minor"),
+    /**
      * For a connected account: when Plaid stopped reporting it (the user turned it off in "Add or
      * remove accounts", or the bank closed it). Its balance stops updating; null while reported.
      */

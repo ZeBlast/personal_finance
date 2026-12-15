@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { debtTerms } from "../../../drizzle/schema.js";
+import { accounts, cardBills, debtTerms } from "../../../drizzle/schema.js";
 import type { AppDb } from "../db/client.js";
 import { AppError, notFound } from "../utils/errors.js";
 import { listAccounts } from "./account.service.js";
@@ -12,7 +12,96 @@ import { getSettings } from "./settings.service.js";
  * The plan pays every minimum, then puts the extra on one debt at a time: the highest rate first
  * (avalanche, the least interest) or the smallest balance first (snowball, the quickest wins). A
  * paid-off debt's minimum joins the extra, so the monthly total stays the same throughout.
+ *
+ * Each card has a payment plan, which the cash forecast follows too, so the two agree: paid in full
+ * each month (no interest and no debt to plan, so the card is left out of the plan), the minimum,
+ * or a set amount (at least the minimum). A card's monthly payment in the plan is what its plan
+ * pays; a loan's is its minimum.
  */
+
+export const PAYMENT_PLANS = ["full", "minimum", "fixed"] as const;
+export type PaymentPlanKind = (typeof PAYMENT_PLANS)[number];
+
+export interface PaymentPlan {
+  kind: PaymentPlanKind;
+  /** For `fixed`: the amount paid each month. Null otherwise. */
+  fixedMinor: number | null;
+}
+
+/**
+ * What a card's plan pays toward a statement: all of it, the minimum, or the set amount (never less
+ * than the minimum, never more than the statement). Pure.
+ */
+export function planPayment(
+  plan: PaymentPlan,
+  statementMinor: number,
+  minimumMinor: number,
+): number {
+  if (statementMinor <= 0) return 0;
+  if (plan.kind === "full") return statementMinor;
+  const monthly =
+    plan.kind === "fixed" ? Math.max(plan.fixedMinor ?? 0, minimumMinor) : minimumMinor;
+  return Math.min(statementMinor, monthly);
+}
+
+/** A credit card's plan and the terms its payments are worked out from. */
+export interface CardTerms {
+  plan: PaymentPlan;
+  /** Null until the user enters the rate. */
+  aprBps: number | null;
+  /**
+   * The monthly minimum: entered on Debt payoff, else the one entered with the card's bill, else
+   * estimated from what is owed now.
+   */
+  minimumMinor: number;
+  minimumEstimated: boolean;
+}
+
+/** Every credit card's payment plan and terms, by account. */
+export function cardTerms(db: AppDb): Map<number, CardTerms> {
+  const terms = new Map(
+    db
+      .select()
+      .from(debtTerms)
+      .all()
+      .map((t) => [t.accountId, t]),
+  );
+  const billMinimums = new Map(
+    db
+      .select({ accountId: cardBills.accountId, minimumMinor: cardBills.minimumMinor })
+      .from(cardBills)
+      .all()
+      .map((b) => [b.accountId, b.minimumMinor]),
+  );
+  const cards = db
+    .select({
+      id: accounts.id,
+      balance: accounts.currentBalanceMinor,
+      plan: accounts.paymentPlan,
+      fixedMinor: accounts.paymentFixedMinor,
+    })
+    .from(accounts)
+    .where(eq(accounts.type, "credit"))
+    .all();
+  return new Map(
+    cards.map((c) => {
+      const t = terms.get(c.id);
+      const entered = t?.minimumMinor ?? billMinimums.get(c.id) ?? null;
+      const kind = (PAYMENT_PLANS as readonly string[]).includes(c.plan)
+        ? (c.plan as PaymentPlanKind)
+        : "full";
+      return [
+        c.id,
+        {
+          plan: { kind, fixedMinor: kind === "fixed" ? c.fixedMinor : null },
+          aprBps: t?.aprBps ?? null,
+          minimumMinor: entered ?? estimateMinimum(Math.max(0, c.balance ?? 0), t?.aprBps ?? 0),
+          minimumEstimated: entered === null,
+        },
+      ];
+    }),
+  );
+}
 
 export type Strategy = "avalanche" | "snowball";
 
@@ -34,6 +123,12 @@ export interface DebtAccount {
   /** The minimum used: entered, or estimated. */
   minimumMinor: number;
   minimumEstimated: boolean;
+  /** A card's payment plan; null for a loan. */
+  paymentPlan: PaymentPlan | null;
+  /** What is paid on it each month: what the card's plan pays (all of it when in full), or the minimum. */
+  paymentMinor: number;
+  /** In the payoff plan: its rate is entered, and it is not a card paid in full each month. */
+  inPlan: boolean;
   /**
    * This debt on its own, paying only its minimum: months until paid off (null when the minimum
    * never catches up with the interest) and the interest paid. Null until the rate is entered.
@@ -56,10 +151,12 @@ export interface DebtOverview {
   debts: DebtAccount[];
   /** Debts left out of the plan because their rate is not entered yet. */
   missingRate: string[];
+  /** Cards left out of the plan because they are paid in full each month. */
+  paidInFull: string[];
   strategy: Strategy;
   extraMinor: number;
   plan: PayoffPlan;
-  /** The same debts with only the minimums. */
+  /** The same debts with only their monthly payments (the minimums, or what each card's plan pays). */
   minimumsOnly: PayoffPlan;
 }
 
@@ -139,6 +236,7 @@ export function listDebts(db: AppDb): DebtAccount[] {
       .all()
       .map((t) => [t.accountId, t]),
   );
+  const cards = cardTerms(db);
   return listAccounts(db)
     .filter(
       (a) =>
@@ -149,25 +247,41 @@ export function listDebts(db: AppDb): DebtAccount[] {
         (a.currentBalanceMinor ?? 0) > 0,
     )
     .map((a) => {
-      const t = terms.get(a.id);
       const balance = a.currentBalanceMinor ?? 0;
-      const minimumMinor = t?.minimumMinor ?? estimateMinimum(balance, t?.aprBps ?? 0);
-      const alone =
-        t?.aprBps == null
-          ? null
-          : simulatePayoff(
-              [{ id: a.id, name: a.name, balanceMinor: balance, aprBps: t.aprBps, minimumMinor }],
-              0,
-              "avalanche",
-            );
+      const card = cards.get(a.id);
+      const t = terms.get(a.id);
+      const aprBps = t?.aprBps ?? null;
+      const minimumMinor =
+        card?.minimumMinor ?? t?.minimumMinor ?? estimateMinimum(balance, aprBps ?? 0);
+      const plan = card?.plan ?? null;
+      const paymentMinor = plan === null ? minimumMinor : planPayment(plan, balance, minimumMinor);
+      const inPlan = aprBps !== null && plan?.kind !== "full";
+      const alone = !inPlan
+        ? null
+        : simulatePayoff(
+            [
+              {
+                id: a.id,
+                name: a.name,
+                balanceMinor: balance,
+                aprBps: aprBps!,
+                minimumMinor: paymentMinor,
+              },
+            ],
+            0,
+            "avalanche",
+          );
       return {
         id: a.id,
         name: a.name,
         type: a.type,
         balanceMinor: balance,
-        aprBps: t?.aprBps ?? null,
+        aprBps,
         minimumMinor,
-        minimumEstimated: t?.minimumMinor == null,
+        minimumEstimated: card?.minimumEstimated ?? t?.minimumMinor == null,
+        paymentPlan: plan,
+        paymentMinor,
+        inPlan,
         alone: alone && { months: alone.months, interestMinor: alone.totalInterestMinor },
       };
     });
@@ -181,17 +295,19 @@ export function debtOverview(
   const strategy = options.strategy ?? "avalanche";
   const extraMinor = Math.max(0, options.extraMinor ?? 0);
   const planned: DebtInput[] = debts
-    .filter((d) => d.aprBps !== null)
+    .filter((d) => d.inPlan)
     .map((d) => ({
       id: d.id,
       name: d.name,
       balanceMinor: d.balanceMinor,
       aprBps: d.aprBps!,
-      minimumMinor: d.minimumMinor,
+      minimumMinor: d.paymentMinor,
     }));
+  const paidInFull = (d: DebtAccount): boolean => d.paymentPlan?.kind === "full";
   return {
     debts,
-    missingRate: debts.filter((d) => d.aprBps === null).map((d) => d.name),
+    missingRate: debts.filter((d) => d.aprBps === null && !paidInFull(d)).map((d) => d.name),
+    paidInFull: debts.filter(paidInFull).map((d) => d.name),
     strategy,
     extraMinor,
     plan: simulatePayoff(planned, extraMinor, strategy),
@@ -219,4 +335,33 @@ export function setDebtTerms(
 
 export function clearDebtTerms(db: AppDb, accountId: number): void {
   db.delete(debtTerms).where(eq(debtTerms.accountId, accountId)).run();
+}
+
+/**
+ * Sets how a credit card is paid each month: in full, the minimum, or a set amount (which needs an
+ * amount above zero).
+ */
+export function setPaymentPlan(
+  db: AppDb,
+  accountId: number,
+  input: { kind: PaymentPlanKind; fixedMinor?: number | null | undefined },
+  now = new Date().toISOString(),
+): void {
+  const account = db
+    .select({ type: accounts.type })
+    .from(accounts)
+    .where(eq(accounts.id, accountId))
+    .get();
+  if (!account) throw notFound("That account");
+  if (account.type !== "credit") {
+    throw new AppError(400, "not_a_credit_card", "Only credit cards have a payment plan.");
+  }
+  const fixedMinor = input.kind === "fixed" ? (input.fixedMinor ?? null) : null;
+  if (input.kind === "fixed" && (fixedMinor === null || fixedMinor <= 0)) {
+    throw new AppError(400, "invalid_amount", "Enter the amount you pay each month.");
+  }
+  db.update(accounts)
+    .set({ paymentPlan: input.kind, paymentFixedMinor: fixedMinor, updatedAt: now })
+    .where(eq(accounts.id, accountId))
+    .run();
 }

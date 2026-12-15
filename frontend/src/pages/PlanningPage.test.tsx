@@ -273,12 +273,16 @@ describe("card bills", () => {
           currency: "USD",
           currentBalanceMinor: 12_000,
           settings: null,
+          paymentPlan: { kind: "full", fixedMinor: null },
+          minimumMinor: 2_500,
+          minimumEstimated: true,
           statementDays: { closingDay: 15, dueDay: 10 },
           statement: null,
           next: null,
         },
       ],
       "PUT /accounts/4/bill": null,
+      "PUT /accounts/4/payment-plan": null,
     });
     const user = userEvent.setup();
     render(
@@ -300,6 +304,49 @@ describe("card bills", () => {
         dueDay: 10,
         minimumMinor: null,
         autopay: false,
+      }),
+    );
+  });
+
+  it("saves how the card is paid each month with its dates", async () => {
+    const calls = fakeBackend({
+      "/bills": [
+        {
+          accountId: 4,
+          name: "Visa",
+          institutionName: null,
+          color: null,
+          currency: "USD",
+          currentBalanceMinor: 12_000,
+          settings: { closingDay: 15, dueDay: 10, minimumMinor: null, autopay: false },
+          paymentPlan: { kind: "full", fixedMinor: null },
+          minimumMinor: 2_500,
+          minimumEstimated: true,
+          statementDays: null,
+          statement: null,
+          next: null,
+        },
+      ],
+      "PUT /accounts/4/bill": null,
+      "PUT /accounts/4/payment-plan": null,
+    });
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <CardBillsPage />
+      </MemoryRouter>,
+    );
+    await user.click(await screen.findByRole("button", { name: "Edit dates" }));
+    await user.click(screen.getByLabelText("A set amount"));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
+    await user.type(screen.getByLabelText("Amount paid each month"), "150");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.path === "/accounts/4/payment-plan")?.body).toEqual({
+        kind: "fixed",
+        fixedMinor: 15_000,
       }),
     );
   });

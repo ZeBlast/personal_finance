@@ -4,7 +4,7 @@ import type { AppDb } from "../db/client.js";
 import { addDays, addMonths, isRealDate, localToday } from "../utils/dates.js";
 import { budgetMonth } from "./budget.service.js";
 import { capHoldBack } from "./cap-holdback.js";
-import { debtOverview } from "./debt.service.js";
+import { cardTerms, debtOverview, planPayment, type PaymentPlan } from "./debt.service.js";
 import { listGoals, type GoalDto } from "./goal.service.js";
 import { AppError } from "../utils/errors.js";
 import { listAccounts } from "./account.service.js";
@@ -28,16 +28,19 @@ import type { ScenarioAdjustment } from "./scenario.service.js";
  *   subscription review, is left out. A recurring item with the same merchant as an expected
  *   transaction is counted once.
  * - The payments still to come on purchases paid in instalments, from the repayments linked so far.
- * - Credit card bills, for cards whose statement dates are set: what is left of the latest statement
- *   on its due day, and the next statement (as charged so far) on the following due day.
+ * - Credit card bills, for cards whose statement dates are set, as the card's payment plan has them.
+ *   Paid in full (the default): what is left of the latest statement on its due day, and the next
+ *   statement (as charged so far) on the following due day. The minimum or a set amount: that
+ *   payment on each due day, toward what is owed (the charges ahead and, when the rate is entered,
+ *   a month's interest on what was carried), the same monthly payment as the debt payoff plan.
  * - Bills already due and not paid yet: a card bill due today or earlier with something left to
  *   pay, a recurring charge that was due and has not shown up, and an expected transaction due
  *   today. Today's balances do not include them, so they are counted on the first day ahead and
  *   labelled overdue (or due today). A late deposit, such as a paycheck, is not counted on until it
  *   arrives, so the line never looks safer than it is.
  * - Expected and recurring charges to such a card: on the due day of the bill they will be on, since
- *   that is when they leave the bank account. A card without statement dates has no bills here, so
- *   its charges are left out.
+ *   that is when they leave the bank account (for a card not paid in full, they add to what is owed
+ *   instead). A card without statement dates has no bills here, so its charges are left out.
  * - The debt payoff plan's extra monthly payment, when the user chose to count it.
  * - Interest on bank accounts whose APY the user entered: on the last day of each month, on the
  *   account's balance today plus the interest before it. Interest found recurring in such an
@@ -87,6 +90,8 @@ export interface ForecastEvent {
   chargedOn?: string;
   /** Due on this day (today or before) and still owed, so it is counted on the first day ahead. */
   dueOn?: string;
+  /** A card bill paid by the card's plan rather than in full: which plan. */
+  paymentPlan?: "minimum" | "fixed";
 }
 
 export interface ForecastDay {
@@ -279,6 +284,63 @@ function instalmentPlans(db: AppDb, currency: string): InstalmentPlan[] {
   }));
 }
 
+export interface RevolvingCard {
+  /** How it is paid: the minimum or a set amount (a card paid in full is forecast by its bills). */
+  plan: PaymentPlan;
+  aprBps: number | null;
+  /** The monthly minimum (the same the debt payoff plan uses). */
+  minimumMinor: number;
+  /** Owed on the card now. */
+  balanceMinor: number;
+  /** The latest statement. */
+  statement: { dueOn: string; balanceMinor: number; paidMinor: number };
+  /** The due days of the statements after it, in order. */
+  dues: string[];
+  /** Charges ahead by the due day of the statement they are on (positive adds to what is owed). */
+  charges: Map<string, number>;
+}
+
+/**
+ * The payments on a card paid by its plan (the minimum or a set amount) rather than in full: what
+ * the plan still asks of the latest statement, less what has been paid toward it (on the first day
+ * ahead when it is due today or earlier), then on each later due day the plan's payment toward what
+ * the statement holds: what was carried, a month's interest on it when the rate is known, and the
+ * charges made in its cycle. Pure.
+ */
+export function revolvingPayments(
+  card: RevolvingCard,
+  today: string,
+  end: string,
+): Array<{ date: string; amountMinor: number; dueOn?: string }> {
+  const out: Array<{ date: string; amountMinor: number; dueOn?: string }> = [];
+  const { statement } = card;
+  const latest =
+    statement.balanceMinor > 0
+      ? Math.max(
+          0,
+          planPayment(card.plan, statement.balanceMinor, card.minimumMinor) - statement.paidMinor,
+        )
+      : 0;
+  if (latest > 0) {
+    if (statement.dueOn > today) out.push({ date: statement.dueOn, amountMinor: latest });
+    else out.push({ date: addDays(today, 1), amountMinor: latest, dueOn: statement.dueOn });
+  }
+  // The latest statement's balance left after the plan's payment is carried, and charges interest.
+  let carried = Math.max(0, statement.balanceMinor - statement.paidMinor - latest);
+  // What is owed now (the latest statement's rest and this cycle's charges so far), once paid.
+  let owed = card.balanceMinor - latest;
+  for (const due of card.dues) {
+    if (due > end) break;
+    const interest = card.aprBps === null ? 0 : Math.round((carried * card.aprBps) / 10_000 / 12);
+    const balance = owed + interest + (card.charges.get(due) ?? 0);
+    const pay = planPayment(card.plan, balance, card.minimumMinor);
+    if (pay > 0) out.push({ date: due, amountMinor: pay });
+    owed = balance - pay;
+    carried = Math.max(0, owed);
+  }
+  return out;
+}
+
 /**
  * The forecast's "Lowest" figure as the screens show it. When the lowest point is today (it only
  * repeats what is in the bank), the lowest of the days after today instead. Pure.
@@ -392,12 +454,27 @@ export function cashForecast(
     const closes = closingDates(bill.settings!.closingDay, date);
     return dueAfter(closes.last === date ? closes.last : closes.next, bill.settings!.dueDay);
   };
+  // Cards paid by their plan (the minimum or a set amount): charges add to what is owed, by the due
+  // day of the statement they are on, and step 3 works out the payments.
+  const terms = cardTerms(db);
+  const owedAhead = new Map<number, Map<string, number>>();
+  for (const b of bills) {
+    const kind = terms.get(b.accountId)?.plan.kind;
+    if (kind === "minimum" || kind === "fixed") owedAhead.set(b.accountId, new Map());
+  }
   const addCharge = (
     bill: CardBill,
     date: string,
     e: ForecastEvent,
     counted: ForecastEvent = e,
   ): void => {
+    const owed = owedAhead.get(bill.accountId);
+    if (owed) {
+      record(date, counted);
+      const due = billDueFor(bill, date);
+      if (due <= end) owed.set(due, (owed.get(due) ?? 0) - e.amountMinor);
+      return;
+    }
     add(
       billDueFor(bill, date),
       { ...e, accountId: bill.accountId, card: bill.name, chargedOn: date },
@@ -510,6 +587,48 @@ export function cashForecast(
   // 3. Card bills. One due today or earlier with something left to pay is still owed: tomorrow.
   for (const bill of bills) {
     if (!bill.statement) continue;
+    const owed = owedAhead.get(bill.accountId);
+    const t = terms.get(bill.accountId);
+    if (owed && t && bill.next) {
+      // Every statement after the latest, as far as the forecast reaches.
+      const dues: string[] = [];
+      for (let closes = bill.next.closesOn; ;) {
+        const due = dueAfter(closes, bill.settings!.dueDay);
+        if (due > end) break;
+        dues.push(due);
+        closes = closingDates(bill.settings!.closingDay, closes).next;
+      }
+      // Card entries the user expects but the bank has not shown yet are charges ahead too.
+      for (const p of allPending.filter((p) => p.accountId === bill.accountId)) {
+        const due = billDueFor(bill, p.date > today ? p.date : tomorrow);
+        if (due <= end) owed.set(due, (owed.get(due) ?? 0) + p.amountMinor);
+      }
+      const kind = t.plan.kind === "fixed" ? "fixed" : "minimum";
+      const label = `${bill.name} ${kind === "fixed" ? "payment" : "minimum payment"}`;
+      for (const p of revolvingPayments(
+        {
+          plan: t.plan,
+          aprBps: t.aprBps,
+          minimumMinor: t.minimumMinor,
+          balanceMinor: bill.currentBalanceMinor ?? 0,
+          statement: bill.statement,
+          dues,
+          charges: owed,
+        },
+        today,
+        end,
+      )) {
+        const e: ForecastEvent = {
+          label,
+          amountMinor: -p.amountMinor,
+          source: "card_bill",
+          accountId: bill.accountId,
+          paymentPlan: kind,
+        };
+        add(p.date, p.dueOn === undefined ? e : outstanding(e, p.dueOn));
+      }
+      continue;
+    }
     const latest: ForecastEvent = {
       label: `${bill.name} bill`,
       amountMinor: -bill.statement.remainingMinor,

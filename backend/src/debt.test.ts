@@ -61,6 +61,8 @@ describe("paying off debt", () => {
         .expect(201)
     ).body.id as number;
     await t.call("put", `/api/debt/${card}`).send({ aprBps: 0, minimumMinor: 0 }).expect(200);
+    // A card is paid in full each month until the user says otherwise; this one carries its balance.
+    await t.call("put", `/api/accounts/${card}/payment-plan`).send({ kind: "minimum" }).expect(200);
     const today = "2026-10-15";
     const planned = () =>
       cashForecast(t.db, { today, days: 180 }).days.flatMap((d) =>
@@ -87,8 +89,14 @@ describe("paying off debt", () => {
           .expect(201)
       ).body.id as number;
     const visa = await make("Visa", "credit_card", 300_000);
-    await make("Store card", "credit_card", 50_000);
+    const store = await make("Store card", "credit_card", 50_000);
     const checking = await make("Checking", "checking", 100_000);
+    for (const card of [visa, store]) {
+      await t
+        .call("put", `/api/accounts/${card}/payment-plan`)
+        .send({ kind: "minimum" })
+        .expect(200);
+    }
 
     await t
       .call("put", `/api/debt/${visa}`)
