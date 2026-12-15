@@ -5,6 +5,7 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { ConfirmDialog } from "../components/common/Modal";
 import { DashboardActions } from "../components/dashboard/DashboardActions";
 import { DashboardSwitcher } from "../components/dashboard/DashboardSwitcher";
+import { TodayView } from "../components/dashboard/TodayView";
 import { Welcome } from "../components/onboarding/Welcome";
 import type { Account, Settings } from "../types/api";
 import { useApi } from "../hooks/useApi";
@@ -369,6 +370,29 @@ function DashboardView({
   );
 }
 
+const VIEW_KEY = "pf.dashboard.view";
+
+/**
+ * What the dashboard opens on: Today, unless a saved dashboard was chosen since the app opened, so
+ * coming back to the page from elsewhere keeps the dashboard you were on. Each launch starts on
+ * Today again.
+ */
+export function openingView(): "today" | "board" {
+  try {
+    return sessionStorage.getItem(VIEW_KEY) === "board" ? "board" : "today";
+  } catch {
+    return "today";
+  }
+}
+
+function rememberView(view: "today" | "board"): void {
+  try {
+    sessionStorage.setItem(VIEW_KEY, view);
+  } catch {
+    // Without storage, the dashboard simply opens on Today next time.
+  }
+}
+
 /** Only one attempt at a time, however many times the page draws while it runs. */
 let addingViews: Promise<void> | null = null;
 
@@ -378,6 +402,11 @@ export function DashboardPage() {
   const settings = useApi<Settings>("/settings");
   const accounts = useApi<Account[]>("/accounts");
   const [showEmpty, setShowEmpty] = useState(false);
+  const [showToday, setShowToday] = useState(() => openingView() === "today");
+  const choose = (view: "today" | "board"): void => {
+    rememberView(view);
+    setShowToday(view === "today");
+  };
   const welcoming = settings.data !== null && !settings.data.welcomeDismissed;
   const reloadBoards = boards.reload;
   const reloadSettings = settings.reload;
@@ -428,6 +457,20 @@ export function DashboardPage() {
     );
   }
   const list = boards.data;
+  const switcher = (editing: boolean) => (
+    <DashboardSwitcher
+      list={list}
+      disabled={editing}
+      today={showToday}
+      onToday={() => choose("today")}
+      onBoard={() => choose("board")}
+      onChanged={() => {
+        setProblem(null);
+        boards.reload();
+      }}
+      onError={setProblem}
+    />
+  );
   return (
     <>
       {welcoming && accounts.data && <Welcome settings={settings.data!} accounts={accounts.data} />}
@@ -439,33 +482,35 @@ export function DashboardPage() {
           {problem}
         </p>
       )}
-      {/* Keyed by dashboard, so switching starts the new one with a clean slate. */}
-      <DashboardView
-        key={list.active}
-        dashboardId={list.active}
-        name={list.dashboards.find((d) => d.id === list.active)?.name ?? ""}
-        switcher={(editing) => (
-          <DashboardSwitcher
-            list={list}
-            disabled={editing}
-            onChanged={() => {
-              setProblem(null);
-              boards.reload();
-            }}
-            onError={setProblem}
-          />
-        )}
-        actions={
-          <DashboardActions
-            list={list}
-            onChanged={() => {
-              setProblem(null);
-              boards.reload();
-            }}
-            onError={setProblem}
-          />
-        }
-      />
+      {showToday ? (
+        <section className="space-y-4">
+          <div className="@container">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
+              <h1 className="mr-1 text-2xl font-semibold">Dashboard</h1>
+              {switcher(false)}
+            </div>
+          </div>
+          <TodayView />
+        </section>
+      ) : (
+        /* Keyed by dashboard, so switching starts the new one with a clean slate. */
+        <DashboardView
+          key={list.active}
+          dashboardId={list.active}
+          name={list.dashboards.find((d) => d.id === list.active)?.name ?? ""}
+          switcher={switcher}
+          actions={
+            <DashboardActions
+              list={list}
+              onChanged={() => {
+                setProblem(null);
+                boards.reload();
+              }}
+              onError={setProblem}
+            />
+          }
+        />
+      )}
     </>
   );
 }
