@@ -241,14 +241,14 @@ export const DARK_STYLE = "https://tiles.openfreemap.org/styles/dark";
 
 /**
  * The map's look: OpenFreeMap's light or dark style when map images are on, or a plain light or
- * dark background when they are off. "auto" follows the app's (the system's) light or dark look.
+ * dark background when they are off. "auto" follows the app's light or dark look (its Theme setting).
  */
 export function mapStyle(
   theme: "auto" | "light" | "dark",
   online: boolean,
-  systemDark: boolean,
+  appDark: boolean,
 ): { online: boolean; url: string | null; dark: boolean } {
-  const dark = theme === "dark" || (theme === "auto" && systemDark);
+  const dark = theme === "dark" || (theme === "auto" && appDark);
   return { online, url: online ? (dark ? DARK_STYLE : LIGHT_STYLE) : null, dark };
 }
 

@@ -1,7 +1,17 @@
 @import "tailwindcss";
 
+/*
+ * Light or dark follows the Theme setting, not only Windows: lib/theme.ts puts the "dark" class on
+ * the page (for "Match system" it follows Windows), and every dark: class and dark style here
+ * keys off that class.
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
+}
+:root.dark {
+  color-scheme: dark;
 }
 
 /*
@@ -16,11 +26,9 @@
     --pf-field-fg: #0f172a;
   }
 
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --pf-field-bg: #1e293b;
-      --pf-field-fg: #f1f5f9;
-    }
+  :root.dark {
+    --pf-field-bg: #1e293b;
+    --pf-field-fg: #f1f5f9;
   }
 
   select,
@@ -37,10 +45,8 @@ body {
   background-color: #ffffff;
 }
 
-@media (prefers-color-scheme: dark) {
-  body {
-    background-color: #0f172a;
-  }
+.dark body {
+  background-color: #0f172a;
 }
 
 /* The calendar slides to the next or previous month. */
@@ -94,10 +100,8 @@ body {
 :root {
   --pf-label-halo: #f8fafc;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --pf-label-halo: #020617;
-  }
+:root.dark {
+  --pf-label-halo: #020617;
 }
 
 /*
@@ -219,11 +223,9 @@ body {
   background-size: 200% 100%;
   animation: pf-shimmer 1.4s ease-in-out infinite;
 }
-@media (prefers-color-scheme: dark) {
-  .pf-skeleton {
-    background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
-    background-size: 200% 100%;
-  }
+.dark .pf-skeleton {
+  background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
+  background-size: 200% 100%;
 }
 
 /* Colour changes answer the pointer rather than snapping. */
@@ -401,10 +403,8 @@ details[open] > :not(summary) {
 :root {
   --pf-grid-line: rgb(148 163 184 / 0.22);
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --pf-grid-line: rgb(148 163 184 / 0.14);
-  }
+:root.dark {
+  --pf-grid-line: rgb(148 163 184 / 0.14);
 }
 .pf-dash-edit .react-grid-item.react-grid-placeholder {
   background: #3b82f6;

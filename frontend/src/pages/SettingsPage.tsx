@@ -2,6 +2,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api, browserTabUrl, errorMessage, insideTauri } from "../api/client";
+import { applyTheme } from "../lib/theme";
 import type { Health, PlaidEnvironment, PlaidStatus, Settings } from "../types/api";
 import { Select } from "../components/common/Select";
 import { StatusOverview } from "../components/data/StatusOverview";
@@ -313,9 +314,13 @@ export function SettingsPage() {
     setSaving(true);
     setError(null);
     try {
-      setSettings(
-        await api<Settings>("/settings", { method: "PATCH", body: JSON.stringify(patch) }),
-      );
+      const saved = await api<Settings>("/settings", {
+        method: "PATCH",
+        body: JSON.stringify(patch),
+      });
+      setSettings(saved);
+      // The new look shows straight away, without waiting for the next launch.
+      if (patch.theme) applyTheme(saved.theme);
       if (patch.plaidEnvironment) setPlaid(await api<PlaidStatus>("/plaid/status"));
     } catch (e) {
       setError(errorMessage(e, "Could not save that change."));

@@ -21,7 +21,7 @@ import {
   backupBeforeMigrating,
   backupDir,
 } from "./services/backup.service.js";
-import { getSettings } from "./services/settings.service.js";
+import { getSettings, keepSampleBanksForEarlierInstalls } from "./services/settings.service.js";
 import { createPlaidService } from "./services/plaid.service.js";
 import { createSyncService } from "./services/sync.service.js";
 import { createApp } from "./app.js";
@@ -54,6 +54,8 @@ async function main(): Promise<void> {
   );
   if (safety) console.log(`backup before update: ${safety.name}`);
   runMigrations(db, env.migrationsDir);
+  // An install from before real banks became the default keeps the sample banks it was using.
+  if (keepSampleBanksForEarlierInstalls(db)) console.log("kept the sample banks this install uses");
   // First run of a version with categories: create the starting categories and rules once.
   if (seedDefaults(db)) console.log("created the starting categories and rules");
   // Gas and Streaming, added after the first starting set (also puts past transactions into them).

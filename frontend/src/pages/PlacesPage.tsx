@@ -24,6 +24,7 @@ import {
 } from "../lib/places";
 import { usePersistentState } from "../hooks/usePersistentState";
 import { formatDay } from "../lib/time";
+import { useDarkMode } from "../lib/theme";
 import { toast } from "../lib/toast";
 import type { Settings } from "../types/api";
 import type { Lookup, Lookups, Places } from "../types/places";
@@ -49,10 +50,8 @@ export function PlacesPage() {
   const settings = useApi<Settings>("/settings");
   const online = settings.data?.mapTilesOnline ?? false;
   const theme = settings.data?.mapTheme ?? "auto";
-  const systemDark =
-    typeof window !== "undefined" &&
-    window.matchMedia?.("(prefers-color-scheme: dark)").matches === true;
-  const look = mapStyle(theme, online, systemDark);
+  const appDark = useDarkMode();
+  const look = mapStyle(theme, online, appDark);
   // Purchases paid online have no shop to visit, so they stay off the map unless asked for.
   const [showOnline, setShowOnline] = usePersistentState("pf.places.online", false);
   const money = (n: number) => formatMinor(n, data?.currency ?? "USD");

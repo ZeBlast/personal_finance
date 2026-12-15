@@ -7,6 +7,7 @@ import { createApp, type AppOptions } from "./app.js";
 import { createDb, runMigrations, type AppDb } from "./db/client.js";
 import { FakePlaidGateway } from "./plaid/fake-gateway.js";
 import { createCipher, deriveDatabaseKey, type TokenCipher } from "./services/crypto.js";
+import { updateSettings } from "./services/settings.service.js";
 import { createSyncService, type SyncService } from "./services/sync.service.js";
 
 export const TEST_PORT = 47998;
@@ -40,6 +41,8 @@ export function makeTestApp(overrides: Overrides = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pf-test-"));
   const { db, sqlite } = createDb({ dataDir: dir, key: TEST_DB_KEY });
   runMigrations(db, MIGRATIONS);
+  // The tests connect the built-in sample bank, which a new install no longer starts on.
+  updateSettings(db, { plaidEnvironment: "fake" });
   const cipher = createCipher(TEST_KEY);
   const extra = typeof overrides === "function" ? overrides({ db, cipher }) : overrides;
   const app = createApp({
