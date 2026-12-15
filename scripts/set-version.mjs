@@ -41,4 +41,6 @@ writeFileSync(
   ),
 );
 
-console.log(`Version set to ${version}. Commit, then push the tag v${version} to build a release.`);
+console.log(
+  `Version set to ${version}. Commit and push to master: GitHub then tags v${version} and releases it.`,
+);

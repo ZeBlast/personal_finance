@@ -1,8 +1,9 @@
-# Builds the Windows installer and publishes it as a draft GitHub release.
+# Builds the Windows installer and publishes it as a GitHub release, on its own.
 #
-# To release: run `node scripts/set-version.mjs 0.2.0`, commit, then push a tag `v0.2.0`
-# (or start this workflow by hand from the Actions tab). Check the draft release, then publish it.
-# Installed apps find a published release through "Check for updates" in Settings.
+# To release: run `node scripts/set-version.mjs 0.2.0`, commit, and push (or merge) to master.
+# When master's version has no tag yet, this tags that commit v0.2.0, builds and publishes the
+# release. Installed apps find it through "Check for updates" in Settings. Pushes to master that
+# keep the version as it is release nothing. It can also be started by hand from the Actions tab.
 #
 # Secrets (repository Settings > Secrets and variables > Actions):
 #   TAURI_SIGNING_PRIVATE_KEY  the updater signing key (the contents of
@@ -13,14 +14,57 @@ name: Release
 
 on:
   push:
-    tags: ["v*"]
+    branches: [master]
+    # A version bump always changes package.json; other pushes need not start this at all.
+    paths: [package.json]
   workflow_dispatch:
+    inputs:
+      rebuild:
+        description: Build and upload again even if this version is already tagged (after a failed upload)
+        type: boolean
+        default: false
 
 permissions:
   contents: write
 
+# Two pushes close together build one after the other, so a version is never released twice.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
+  # Is master's version new? A version whose tag exists has been released (or set aside) already.
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      release: ${{ steps.check.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: check
+        shell: bash
+        run: |
+          version=$(node -p "require('./package.json').version")
+          app=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          if [ "$version" != "$app" ]; then
+            echo "::error::package.json says $version but src-tauri/tauri.conf.json says $app. Set both with scripts/set-version.mjs."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ "${{ inputs.rebuild }}" = "true" ]; then
+            echo "release=true" >> "$GITHUB_OUTPUT"
+            echo "Building v$version again, by hand." >> "$GITHUB_STEP_SUMMARY"
+          elif git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null; then
+            echo "release=false" >> "$GITHUB_OUTPUT"
+            echo "v$version is already tagged: nothing to release. Bump the version to release." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "release=true" >> "$GITHUB_OUTPUT"
+            echo "Releasing v$version." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   windows:
+    needs: version
+    if: needs.version.outputs.release == 'true'
     # windows-2022: its Visual Studio 2022 is one node-gyp can find, for when better-sqlite3 has to
     # be compiled because no prebuilt copy downloaded (windows-latest has Visual Studio 2026).
     runs-on: windows-2022
@@ -39,9 +83,11 @@ jobs:
       - run: npm ci
       # The same checks as CI, so a broken build is never published.
       - run: npm run typecheck
+      - run: npm run lint
       - run: npm test
       # Builds the frontend and the backend sidecar (tauri.conf.json's beforeBuildCommand), then
-      # the installer, signs the update, and makes the draft release with latest.json for updates.
+      # the installer, signs the update, and publishes the release with latest.json for updates,
+      # tagging the commit that was built.
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -50,9 +96,10 @@ jobs:
         with:
           tagName: v__VERSION__
           releaseName: Personal Finance v__VERSION__
+          releaseCommitish: ${{ github.sha }}
           releaseBody: |
-            Download **Personal_Finance_x.y.z_x64-setup.exe** below and run it. Already installed?
+            Download the **x64-setup.exe** file below and run it. Already installed?
             Open Settings > Updates > Check for updates instead; your data is backed up first.
-          releaseDraft: true
+          releaseDraft: false
           tauriScript: npx tauri
           args: --config {"bundle":{"createUpdaterArtifacts":true}}

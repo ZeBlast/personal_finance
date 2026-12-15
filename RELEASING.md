@@ -1,7 +1,7 @@
 # Releasing a new version
 
-Releases are built on GitHub, not on your computer: GitHub Actions builds the Windows installer,
-signs the update, and makes a draft release. You check it and publish it.
+Releases are built on GitHub, not on your computer. When a new version reaches `master`, GitHub
+Actions tags it, builds the Windows installer, signs the update, and publishes the release.
 
 ## One-time setup
 
@@ -20,12 +20,23 @@ signs the update, and makes a draft release. You check it and publish it.
 ## Each release
 
 1. `node scripts/set-version.mjs 0.2.0` (sets the version in every file that has one).
-2. Commit, push, then push a tag: `git tag v0.2.0` and `git push origin v0.2.0`.
-   (Or run the **Release** workflow by hand from the Actions tab.)
-3. When the workflow finishes, open the draft release on GitHub, add what changed, and publish.
+2. Commit and push to `master`, or merge a pull request that carries the change. Do not push a tag
+   yourself: the **Release** workflow tags the commit it builds.
+3. When the workflow finishes (about 15 minutes), the release is published. Add what changed to its
+   notes on GitHub if you like.
 
-Installed apps find it under **Settings > Updates**. The CI workflow runs the type check, lint and
-tests on every push to `master`, and the release workflow runs them again before building.
+Installed apps find it under **Settings > Updates** as soon as it is published. A push to `master`
+that keeps the version as it is releases nothing; a version that already has a tag is never
+released again, so each release needs a new version.
+
+The CI workflow runs the type check, lint and tests on every push to `master`, and the release
+workflow runs them again before building: a failed check publishes nothing.
+
+**If a release build fails**, fix the problem and push the fix to `master` with the version still
+unchanged, then start the **Release** workflow by hand from the Actions tab (Run workflow on
+`master`). A build that failed before publishing tagged nothing, so it builds that version again.
+If it failed after publishing (the release exists but files are missing), tick **rebuild** when
+starting it, so it builds again and uploads to the existing release.
 
 ## Code signing (optional, recommended)
 
