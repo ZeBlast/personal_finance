@@ -6,6 +6,8 @@ import {
   niceMax,
   paddedRange,
   percent,
+  roundRange,
+  roundTicks,
   segmentsOf,
   ticks,
 } from "./math";
@@ -129,5 +131,33 @@ describe("segmentsOf", () => {
   it("treats exactly the threshold as a gap", () => {
     expect(segmentsOf([{ date: "2026-09-01" }, { date: "2026-09-08" }], 7)[0]!.gap).toBe(true);
     expect(segmentsOf([{ date: "2026-09-01" }, { date: "2026-09-07" }], 7)[0]!.gap).toBe(false);
+  });
+});
+
+describe("roundTicks and roundRange", () => {
+  it("puts gridlines on round numbers that just enclose the data", () => {
+    // A forecast from $0 to about $9,900 (in cents): 0 / 5k / 10k, not 0 / 4.95k / 9.9k.
+    expect(roundTicks(0, 992_090).values).toEqual([0, 500_000, 1_000_000]);
+    // Income of $5,028 tops out at 6k, not at 10k.
+    expect(roundTicks(0, 502_836).values).toEqual([0, 200_000, 400_000, 600_000]);
+  });
+
+  it("includes zero as a gridline when the data goes below it", () => {
+    const r = roundRange(-383_109, 1_968_948);
+    expect(r.values).toContain(0);
+    expect(r.low).toBeLessThanOrEqual(-383_109);
+    expect(r.high).toBeGreaterThanOrEqual(1_968_948);
+    // Every gridline is a whole multiple of the step.
+    const step = r.values[1]! - r.values[0]!;
+    for (const v of r.values) expect(Math.abs(v / step - Math.round(v / step))).toBeLessThan(1e-9);
+  });
+
+  it("never drops below zero for amounts that are never negative, and survives odd input", () => {
+    expect(roundRange(0, 100).low).toBe(0);
+    expect(roundRange(5, 5).values.length).toBeGreaterThan(1);
+    expect(roundRange(0, 0).high).toBeGreaterThan(0);
+    expect(roundTicks(NaN, 3).values).toEqual([0, 1]);
+    // Small decimal steps stay clean (no 0.30000000000000004).
+    expect(roundTicks(0, 0.3).values).toEqual([0, 0.1, 0.2, 0.3]);
   });
 });

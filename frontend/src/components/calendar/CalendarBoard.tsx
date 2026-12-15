@@ -993,10 +993,15 @@ function NoteEditor({
   // Leaving the box any other way (choosing another day, changing month) also saves.
   const saveRef = useRef(save);
   saveRef.current = save;
+  // The note as it is saved now, not as it was when the box opened.
+  const savedNote = useRef(note);
+  savedNote.current = note;
   useEffect(
     () => () => {
       // Only when something was typed (React may unmount and remount once while developing).
-      if (!finished.current && latest.current.trim() !== note.trim()) void saveRef.current();
+      if (!finished.current && latest.current.trim() !== savedNote.current.trim()) {
+        void saveRef.current();
+      }
     },
     [],
   );

@@ -1,0 +1,2 @@
+CREATE INDEX `transactions_amount_idx` ON `transactions` (`amount_minor`);--> statement-breakpoint
+CREATE INDEX `transactions_mirror_of_idx` ON `transactions` (`mirror_of_id`) WHERE "transactions"."mirror_of_id" is not null;

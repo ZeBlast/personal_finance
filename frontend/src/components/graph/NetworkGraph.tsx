@@ -116,6 +116,8 @@ interface Camera {
   scale: number;
 }
 
+/** How much of the canvas's width the open settings panel covers (w-64, right-3, and a gap). */
+const PANEL_COVER = 290;
 export function NetworkGraph({
   data,
   fill = false,
@@ -163,6 +165,9 @@ export function NetworkGraph({
   const [keptShut, setKeptShut] = useState<ReadonlySet<string>>(new Set());
   const [selected, setSelected] = useState<string | null>(null);
   const [panel, setPanel] = usePersistentState("pf.network.panel", true);
+  // Read by `fit`, which frames the graph in the space the settings panel leaves free.
+  const panelOpen = useRef(panel);
+  panelOpen.current = panel;
   const dark = useDarkMode();
 
   // Redraw in the other colors when the app turns light or dark.
@@ -265,8 +270,8 @@ export function NetworkGraph({
       canvas.height = Math.round(h * dpr);
     }
     const { x: cx, y: cy, scale } = camera.current;
-    const bg = dark ? "#1e1e1e" : "#ffffff";
-    const text = dark ? "#dcddde" : "#2e3338";
+    const bg = dark ? "#0f172a" : "#ffffff";
+    const text = dark ? "#e2e8f0" : "#1e293b";
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
@@ -410,14 +415,19 @@ export function NetworkGraph({
         (n.kind === "institution" ? 13 : n.kind === "transaction" ? 9 : 11) / Math.max(scale, 0.6);
       ctx.font = `${n.kind === "institution" ? 600 : 400} ${size}px system-ui, sans-serif`;
       ctx.globalAlpha = alpha;
-      ctx.fillStyle = text;
       const label = n.label.length > 28 ? `${n.label.slice(0, 27)}…` : n.label;
+      // A halo in the background colour first, so a label stays readable over lines and nodes.
+      ctx.lineJoin = "round";
+      ctx.lineWidth = 3.5 / Math.max(scale, 0.6);
+      ctx.strokeStyle = bg;
+      ctx.strokeText(label, p.x, p.y + p.radius + 3 / scale);
+      ctx.fillStyle = text;
       ctx.fillText(label, p.x, p.y + p.radius + 3 / scale);
     }
     ctx.globalAlpha = 1;
   }, [dark, model, near, selected, textFade, ringSize]);
 
-  /** Frames every node in view (zoomed no closer than 1.2). */
+  /** Frames every node in view (zoomed no closer than 2), clear of the settings panel. */
   const fit = useCallback(() => {
     const canvas = canvasRef.current;
     const list = [...sim.current.nodes.values()];
@@ -429,12 +439,20 @@ export function NetworkGraph({
     const maxX = Math.max(...xs) + pad;
     const minY = Math.min(...ys) - pad;
     const maxY = Math.max(...ys) + pad;
-    const scale = Math.min(
-      1.2,
-      canvas.clientWidth / Math.max(1, maxX - minX),
-      canvas.clientHeight / Math.max(1, maxY - minY),
+    // The open settings panel covers the right side (w-64 and its margin): frame the graph in
+    // what is left, when the canvas is wide enough for that to leave real room.
+    const cover = panelOpen.current && canvas.clientWidth > 2 * PANEL_COVER ? PANEL_COVER : 0;
+    const scale = Math.max(
+      0.1,
+      Math.min(
+        2,
+        (canvas.clientWidth - cover) / Math.max(1, maxX - minX),
+        canvas.clientHeight / Math.max(1, maxY - minY),
+      ),
     );
-    camera.current = { x: (minX + maxX) / 2, y: (minY + maxY) / 2, scale: Math.max(0.1, scale) };
+    // The camera's point is drawn at the canvas's centre; shift it so the graph is centred in the
+    // uncovered part instead.
+    camera.current = { x: (minX + maxX) / 2 + cover / (2 * scale), y: (minY + maxY) / 2, scale };
     dirty.current = true;
   }, []);
 

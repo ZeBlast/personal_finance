@@ -166,6 +166,7 @@ export function ReportsPage() {
                           spentMinor={c.spentMinor}
                           capMinor={c.capMinor}
                           color={c.color}
+                          status={c.status === "risk" ? "ok" : c.status}
                           label={`${c.label} cap`}
                           description={`${money(c.spentMinor)} of ${money(c.capMinor)}`}
                         />
@@ -204,28 +205,31 @@ export function ReportsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {data.categories.map((c) => (
-                    <tr key={c.label} className="border-t border-slate-100 dark:border-slate-800">
-                      <td className="py-1">
-                        <span
-                          aria-hidden="true"
-                          className="mr-2 inline-block h-2.5 w-2.5 rounded-full"
-                          style={{ backgroundColor: c.color ?? "#92a2a4" }}
-                        />
-                        {c.label}
-                      </td>
-                      <td className="py-1 text-right tabular-nums">{money(c.spendingMinor)}</td>
-                      <td className="py-1 text-right text-slate-500 tabular-nums">
-                        {money(c.previousMinor)}
-                      </td>
-                      <td
-                        className={`py-1 text-right tabular-nums ${c.changeMinor > 0 ? "text-loss-600" : c.changeMinor < 0 ? "text-gain-700 dark:text-gain-400" : ""}`}
-                      >
-                        {c.changeMinor > 0 ? "+" : c.changeMinor < 0 ? "−" : ""}
-                        {money(Math.abs(c.changeMinor))}
-                      </td>
-                    </tr>
-                  ))}
+                  {/* The biggest first, like every other list of categories. */}
+                  {[...data.categories]
+                    .sort((a, b) => b.spendingMinor - a.spendingMinor)
+                    .map((c) => (
+                      <tr key={c.label} className="border-t border-slate-100 dark:border-slate-800">
+                        <td className="py-1">
+                          <span
+                            aria-hidden="true"
+                            className="mr-2 inline-block h-2.5 w-2.5 rounded-full"
+                            style={{ backgroundColor: c.color ?? "#92a2a4" }}
+                          />
+                          {c.label}
+                        </td>
+                        <td className="py-1 text-right tabular-nums">{money(c.spendingMinor)}</td>
+                        <td className="py-1 text-right text-slate-500 tabular-nums">
+                          {money(c.previousMinor)}
+                        </td>
+                        <td
+                          className={`py-1 text-right tabular-nums ${c.changeMinor > 0 ? "text-loss-600" : c.changeMinor < 0 ? "text-gain-700 dark:text-gain-400" : ""}`}
+                        >
+                          {c.changeMinor > 0 ? "+" : c.changeMinor < 0 ? "−" : ""}
+                          {money(Math.abs(c.changeMinor))}
+                        </td>
+                      </tr>
+                    ))}
                 </tbody>
               </table>
             </div>

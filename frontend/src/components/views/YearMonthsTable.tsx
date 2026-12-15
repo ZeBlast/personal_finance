@@ -44,10 +44,8 @@ export function YearMonthsTable({
   lowest?: string | null;
   compact?: boolean;
 }) {
-  // Months before the first with data collapse into one line (the small dashboard version keeps all).
-  const { emptyBefore, rest: months } = compact
-    ? { emptyBefore: null, rest: allMonths }
-    : splitLeadingEmpty(allMonths);
+  // Months before the first with data collapse into one line.
+  const { emptyBefore, rest: months } = splitLeadingEmpty(allMonths);
   const top = Math.max(1, ...months.flatMap((m) => [m.incomeMinor, m.spendingMinor]));
   const showCaps = !compact && months.some((m) => m.capsCount > 0);
   const showNetWorth = !compact && months.some((m) => m.netWorthMinor !== null);

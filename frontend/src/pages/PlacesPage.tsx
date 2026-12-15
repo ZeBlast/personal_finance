@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Select } from "../components/common/Select";
 import { api, errorMessage } from "../api/client";
 import { Loading } from "../components/common/Loading";
 import { AddressLookups } from "../components/places/AddressLookups";
@@ -214,8 +215,9 @@ export function PlacesPage() {
         </div>
         <label className="text-sm">
           <span className="sr-only">Period</span>
-          <select
-            className="rounded-md border border-slate-300 bg-white px-2 py-1 text-sm dark:border-slate-600 dark:bg-slate-900"
+          <Select
+            aria-label="Period"
+            className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm dark:border-slate-600 dark:bg-slate-800"
             value={months}
             onChange={(e) => {
               setMonths(Number(e.target.value));
@@ -228,7 +230,7 @@ export function PlacesPage() {
                 {s.label}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       </div>
 
@@ -260,8 +262,9 @@ export function PlacesPage() {
                 />
                 <label className="flex items-center gap-2">
                   Map colours
-                  <select
-                    className="rounded-md border border-slate-300 bg-white px-2 py-1 text-sm dark:border-slate-600 dark:bg-slate-900"
+                  <Select
+                    aria-label="Map colours"
+                    className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm dark:border-slate-600 dark:bg-slate-800"
                     value={theme}
                     disabled={!settings.data}
                     onChange={(e) =>
@@ -271,7 +274,7 @@ export function PlacesPage() {
                     <option value="auto">Match the app</option>
                     <option value="light">Light</option>
                     <option value="dark">Dark</option>
-                  </select>
+                  </Select>
                 </label>
                 <label className="flex items-center gap-2">
                   <input

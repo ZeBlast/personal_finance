@@ -159,7 +159,8 @@ export function FlowMap() {
     [graph, result, years],
   );
 
-  // Wheel zooms around the mouse.
+  // Wheel zooms around the mouse (attached once the map, and so its element, is there).
+  const hasGraph = graph !== null;
   useEffect(() => {
     const el = outer.current;
     if (!el) return;
@@ -175,7 +176,7 @@ export function FlowMap() {
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
-  }, [graph === null]);
+  }, [hasGraph]);
 
   if (!graph || !result) return <Loading />;
 

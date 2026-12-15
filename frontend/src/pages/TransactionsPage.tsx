@@ -1,6 +1,8 @@
+import { ChevronDown } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { MerchantGroupsDialog } from "../components/transactions/MerchantGroupsDialog";
 import { Link, useSearchParams } from "react-router-dom";
+import { buttonClass, primaryClass } from "../components/common/styles";
 import { usePreviousPage } from "../hooks/usePreviousPage";
 import { api, errorMessage } from "../api/client";
 import { ManualTransactionDialog } from "../components/transactions/ManualTransactionDialog";
@@ -590,26 +592,23 @@ export function TransactionsPage() {
           )}
         </div>
         <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => setGroupsOpen(true)}
-            className="rounded-md border border-slate-300 px-3 py-2 text-sm dark:border-slate-600"
-          >
+          <button type="button" onClick={() => setGroupsOpen(true)} className={buttonClass}>
             Merchant groups
           </button>
-          <button
-            type="button"
-            onClick={() => setManualDialog("new")}
-            disabled={handAccounts.length === 0}
-            title={
-              handAccounts.length === 0
-                ? "Add a cash or other account by hand on the Accounts page first"
-                : undefined
-            }
-            className="rounded-md bg-brand-600 px-3 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-60"
-          >
-            Add transaction
-          </button>
+          {handAccounts.length === 0 ? (
+            // A transaction entered by hand needs an account kept by hand to go in.
+            <Link
+              to="/accounts"
+              title="Transactions you enter yourself go in an account you keep by hand (cash, say). Add one on the Accounts page."
+              className={buttonClass}
+            >
+              Add an account to enter transactions by hand
+            </Link>
+          ) : (
+            <button type="button" onClick={() => setManualDialog("new")} className={primaryClass}>
+              Add transaction
+            </button>
+          )}
         </div>
       </div>
       {groupsOpen && (
@@ -655,9 +654,10 @@ export function TransactionsPage() {
                 {chips.length}
               </span>
             )}
-            <span aria-hidden="true" className="text-xs text-slate-400">
-              {filtersOpen ? "▲" : "▼"}
-            </span>
+            <ChevronDown
+              aria-hidden="true"
+              className={`h-3.5 w-3.5 shrink-0 opacity-70 transition-transform ${filtersOpen ? "rotate-180" : ""}`}
+            />
           </button>
         </div>
         <div

@@ -9,6 +9,7 @@ import {
   ensureStarterAdditions,
   ensureTransferSubcategories,
   ensureCategoryPack,
+  ensureCategoryRecolor,
   ensureCreditRefundRegroup,
   seedDefaults,
 } from "./services/category.service.js";
@@ -71,6 +72,9 @@ async function main(): Promise<void> {
       `added ${pack.categoriesCreated} categories (${pack.recategorized} past transactions sorted)`,
     );
   }
+  // Starting colours that looked the same in charts get distinct ones, once (never one you changed).
+  const recolored = ensureCategoryRecolor(db);
+  if (recolored) console.log(`gave ${recolored} starting categories clearer colours`);
   // Credit moves under Income (still taxable); Refund folds into Income > Reimbursements, once.
   const regroup = ensureCreditRefundRegroup(db);
   // Rules that know which way money moves, name rules first, and generic credit rules, once.

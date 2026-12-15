@@ -54,6 +54,54 @@ export function paddedRange(min: number, max: number): { low: number; high: numb
   return { low: min >= 0 && low < 0 ? 0 : low, high: max + pad };
 }
 
+/** A round step (1, 2, 2.5 or 5 times a power of ten) at or above `raw`. */
+function niceStep(raw: number): number {
+  if (!(raw > 0) || !Number.isFinite(raw)) return 1;
+  const base = 10 ** Math.floor(Math.log10(raw));
+  for (const m of [1, 2, 2.5, 5]) if (raw <= m * base * (1 + 1e-9)) return m * base;
+  return 10 * base;
+}
+
+/**
+ * A vertical range for a line chart whose gridlines land on round numbers (0 / 5k / 10k, not
+ * 0 / 4.95k / 9.9k). Like `paddedRange` it need not start at zero and leaves a little room around
+ * the data; `values` are the gridlines, lowest first, about `lines` of them.
+ */
+export function roundRange(
+  min: number,
+  max: number,
+  lines = 4,
+): { low: number; high: number; values: number[] } {
+  const padded = paddedRange(min, max);
+  const round = roundTicks(padded.low, padded.high, lines);
+  // Padding must not push a chart of amounts that never go negative below zero.
+  return min >= 0 && round.low < 0 ? roundTicks(0, padded.high, lines) : round;
+}
+
+/**
+ * The round numbers that enclose `low` to `high`: the nearest round value at or below `low`, at or
+ * above `high`, and the round steps between (about `lines` gridlines in all).
+ */
+export function roundTicks(
+  low: number,
+  high: number,
+  lines = 4,
+): { low: number; high: number; values: number[] } {
+  if (!(Number.isFinite(low) && Number.isFinite(high)) || low > high) {
+    return { low: 0, high: 1, values: [0, 1] };
+  }
+  const step = niceStep((high - low || Math.abs(high) || 1) / Math.max(1, lines - 1));
+  const bottom = Math.floor(low / step + 1e-9) * step;
+  let top = Math.ceil(high / step - 1e-9) * step;
+  if (top <= bottom) top = bottom + step;
+  const count = Math.round((top - bottom) / step);
+  // Whole multiples of the step, so 0.1 + 0.2 never shows as 0.30000000000000004.
+  const values = Array.from({ length: count + 1 }, (_, i) =>
+    Number((bottom + i * step).toPrecision(12)),
+  );
+  return { low: values[0]!, high: values[values.length - 1]!, values };
+}
+
 /** Position of `value` between `low` and `high` as 0 to 1 (0.5 when the range is empty). */
 export function fraction(value: number, low: number, high: number): number {
   return high > low ? (value - low) / (high - low) : 0.5;

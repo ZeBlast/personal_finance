@@ -36,7 +36,7 @@ export function AnalyticsPage() {
   const cappedDaily = granularity === "day" && Number(range) > 1000;
 
   return (
-    <section className="max-w-4xl space-y-5">
+    <section className="max-w-6xl space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold">Net worth over time</h1>

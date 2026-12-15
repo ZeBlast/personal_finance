@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { api } from "../api/client";
+import { fetchShared } from "./useApi";
 import type { Category } from "../types/api";
 
 /**
@@ -9,22 +9,30 @@ import type { Category } from "../types/api";
 export function useCategories(includeInactive = false) {
   const [categories, setCategories] = useState<Category[] | null>(null);
 
-  const reload = useCallback(async (): Promise<Category[]> => {
-    try {
-      const list = await api<Category[]>(
-        `/categories${includeInactive ? "?includeInactive=1" : ""}`,
-      );
-      setCategories(list);
-      return list;
-    } catch {
-      setCategories((previous) => previous ?? []);
-      return [];
-    }
-  }, [includeInactive]);
+  const load = useCallback(
+    async (fresh: boolean): Promise<Category[]> => {
+      try {
+        const list = await fetchShared<Category[]>(
+          `/categories${includeInactive ? "?includeInactive=1" : ""}`,
+          fresh,
+        );
+        setCategories(list);
+        return list;
+      } catch {
+        setCategories((previous) => previous ?? []);
+        return [];
+      }
+    },
+    [includeInactive],
+  );
 
+  // Several pickers on one page ask at the same moment and share one request.
   useEffect(() => {
-    void reload();
-  }, [reload]);
+    void load(false);
+  }, [load]);
+
+  // Called after a category was changed, so it always asks again.
+  const reload = useCallback(() => load(true), [load]);
 
   return { categories, reload };
 }

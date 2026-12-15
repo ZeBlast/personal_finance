@@ -77,7 +77,7 @@ export function AccountCardsView({ items }: { items: PlaidItem[] }) {
   /** Applies a finished drag; set each render so it sees the current rows and cards. */
   const dropRef = useRef<(d: Drag) => void>(() => {});
 
-  const all = accounts.data ?? [];
+  const all = useMemo(() => accounts.data ?? [], [accounts.data]);
   const collections = all.filter(isCollection);
   const manual = all.filter((a) => a.isManual && !isCollection(a));
   const manualBank = manual.filter(
@@ -759,6 +759,8 @@ function Status({ account: a }: { account: Account }) {
     );
   }
   const ok = a.connectionStatus === "active" && a.noLongerSharedAt === null;
+  // Its bank connection above already says "Connected"; a card only says when something is wrong.
+  if (ok) return null;
   // A connection that needs a fresh sign-in still has its data; only its updates have stopped.
   const label =
     a.noLongerSharedAt !== null

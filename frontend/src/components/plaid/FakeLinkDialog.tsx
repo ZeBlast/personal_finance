@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { buttonClass, primaryClass } from "../common/styles";
 import { api } from "../../api/client";
 import type { FakeInstitution } from "../../types/api";
 import { Modal } from "../common/Modal";
@@ -34,17 +35,13 @@ export function FakeLinkDialog({ reconnectName, onSuccess, onCancel }: Props) {
           Demo mode: this stands in for the bank's sign-in window.
         </p>
         <div className="mt-4 flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={onCancel}
-            className="rounded-md border border-slate-300 px-3 py-2 text-sm dark:border-slate-600"
-          >
+          <button type="button" onClick={onCancel} className={buttonClass}>
             Cancel
           </button>
           <button
             type="button"
             onClick={() => onSuccess(`public-fake~update~${randomSuffix()}`, null)}
-            className="rounded-md bg-brand-600 px-3 py-2 text-sm font-medium text-white hover:bg-brand-700"
+            className={primaryClass}
           >
             Sign in
           </button>
@@ -85,11 +82,7 @@ export function FakeLinkDialog({ reconnectName, onSuccess, onCancel }: Props) {
         )}
       </ul>
       <div className="mt-4 flex justify-end">
-        <button
-          type="button"
-          onClick={onCancel}
-          className="rounded-md border border-slate-300 px-3 py-2 text-sm dark:border-slate-600"
-        >
+        <button type="button" onClick={onCancel} className={buttonClass}>
           Cancel
         </button>
       </div>

@@ -47,7 +47,11 @@ export function Donut({
           <g className="pf-sweep">
             {positive.map((slice, index) => {
               const arc = arcs[index]!;
-              const length = arc.fraction * CIRCUMFERENCE;
+              // A small gap between slices keeps neighbouring colours apart (none for a lone slice,
+              // and a sliver keeps at least a little of itself).
+              const full = arc.fraction * CIRCUMFERENCE;
+              const gap = positive.length > 1 ? Math.min(1.2, full * 0.4) : 0;
+              const length = full - gap;
               return (
                 <circle
                   key={slice.key}
@@ -58,7 +62,7 @@ export function Donut({
                   strokeWidth="16"
                   stroke={slice.color ?? colorAt(index)}
                   strokeDasharray={`${length} ${CIRCUMFERENCE - length}`}
-                  strokeDashoffset={-arc.start * CIRCUMFERENCE}
+                  strokeDashoffset={-(arc.start * CIRCUMFERENCE + gap / 2)}
                 >
                   <title>{`${slice.label}: ${format(slice.value)} (${percent(slice.value, total)}%)`}</title>
                 </circle>

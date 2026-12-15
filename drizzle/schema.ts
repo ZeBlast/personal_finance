@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   index,
   blob,
@@ -277,6 +278,14 @@ export const transactions = sqliteTable(
     // transaction_lines looks up each charge's refunds; without this, every lookup scans the table.
     index("transactions_refund_of_idx").on(table.refundOfId),
     index("transactions_instalment_of_idx").on(table.instalmentOfId),
+    // Detection asks of every transaction whether another row is its copy, and each transaction
+    // shown looks its copies up; without this, each of those scans the table. Only the few rows
+    // that are copies are indexed, so the planner always finds it worth using.
+    // Detection after one edit looks only at transactions of the same amount (see DetectionScope).
+    index("transactions_amount_idx").on(table.amountMinor),
+    index("transactions_mirror_of_idx")
+      .on(table.mirrorOfId)
+      .where(sql`${table.mirrorOfId} is not null`),
   ],
 );
 

@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import { buttonClass } from "./styles";
 
 /** The dialogs open now, oldest first: Escape closes only the one on top. */
 const openDialogs: object[] = [];
@@ -108,12 +109,7 @@ export function ConfirmDialog({
     <Modal title={title} onClose={onCancel}>
       <div className="text-sm text-slate-600 dark:text-slate-300">{message}</div>
       <div className="mt-4 flex justify-end gap-2">
-        <button
-          type="button"
-          onClick={onCancel}
-          disabled={busy}
-          className="rounded-md border border-slate-300 px-3 py-2 text-sm dark:border-slate-600"
-        >
+        <button type="button" onClick={onCancel} disabled={busy} className={buttonClass}>
           Cancel
         </button>
         <button
