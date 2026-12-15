@@ -50,7 +50,7 @@ function MonthBars({
             rx={1}
             className={`pf-grow-up ${
               i === values.length - 1
-                ? "fill-blue-600 dark:fill-blue-400"
+                ? "fill-brand-600 dark:fill-brand-400"
                 : "fill-slate-300 dark:fill-slate-600"
             }`}
           >
@@ -112,7 +112,7 @@ export function MerchantTrends({
                 type="button"
                 aria-pressed={sort === s}
                 onClick={() => setSort(s)}
-                className={`px-3 py-1 ${sort === s ? "bg-blue-600 text-white" : "hover:bg-slate-100 dark:hover:bg-slate-700"}`}
+                className={`px-3 py-1 ${sort === s ? "bg-brand-600 text-white" : "hover:bg-slate-100 dark:hover:bg-slate-700"}`}
               >
                 {s === "biggest" ? "Biggest" : "Growing fastest"}
               </button>
@@ -161,7 +161,7 @@ export function MerchantTrends({
                         <span className="text-slate-500">Steady</span>
                       ) : (
                         <span
-                          className={`inline-flex items-center gap-1 ${change > 0 ? "text-red-700 dark:text-red-400" : "text-green-700 dark:text-green-400"}`}
+                          className={`inline-flex items-center gap-1 ${change > 0 ? "text-loss-700 dark:text-loss-400" : "text-gain-700 dark:text-gain-400"}`}
                         >
                           {change > 0 ? (
                             <TrendingUp aria-hidden="true" className="h-3.5 w-3.5" />

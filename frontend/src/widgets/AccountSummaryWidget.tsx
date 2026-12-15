@@ -77,7 +77,7 @@ export default defineWidget({
               </div>
               <span
                 className="h-3 w-3 shrink-0 rounded-full"
-                style={{ backgroundColor: account.color ?? "#94a3b8" }}
+                style={{ backgroundColor: account.color ?? "#92a2a4" }}
               />
             </div>
             <div className="grid grid-cols-3 gap-2">
@@ -96,7 +96,7 @@ export default defineWidget({
               <div>
                 <div className="h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700">
                   <div
-                    className={`h-full rounded-full ${used > 0.5 ? "bg-amber-500" : "bg-emerald-500"}`}
+                    className={`h-full rounded-full ${used > 0.5 ? "bg-amber-500" : "bg-gain-500"}`}
                     style={{ width: `${Math.min(100, Math.max(0, used * 100))}%` }}
                   />
                 </div>
@@ -109,7 +109,7 @@ export default defineWidget({
               <div className="h-28 shrink-0 overflow-hidden">
                 <ColumnChart
                   fit
-                  series={[{ key: "spent", label: "Spent", color: account.color ?? "#ef4444" }]}
+                  series={[{ key: "spent", label: "Spent", color: account.color ?? "#d1543b" }]}
                   groups={days.data!.rows.map((r) => ({
                     key: r.key,
                     label:
@@ -133,7 +133,7 @@ export default defineWidget({
                       </span>
                     </span>
                     <span
-                      className={`tabular-nums ${tx.amountMinor < 0 ? "text-green-700 dark:text-green-400" : ""}`}
+                      className={`tabular-nums ${tx.amountMinor < 0 ? "text-gain-700 dark:text-gain-400" : ""}`}
                     >
                       {tx.amountMinor < 0 ? "+" : "−"}
                       {money(Math.abs(tx.amountMinor))}

@@ -86,7 +86,7 @@ function Item({
       <span
         className={`font-semibold tabular-nums ${
           tone === "good"
-            ? "text-green-700 dark:text-green-400"
+            ? "text-gain-700 dark:text-gain-400"
             : tone === "expected"
               ? "text-violet-700 dark:text-violet-300"
               : ""

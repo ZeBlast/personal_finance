@@ -28,7 +28,7 @@ const ROW_HEIGHT = (60 + MARGIN[1]) / GRID_SCALE - MARGIN[1];
 const buttonClass =
   "rounded-md border border-slate-300 px-3 py-2 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-600 dark:hover:bg-slate-700";
 const primaryClass =
-  "rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60";
+  "rounded-md bg-brand-600 px-3 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-60";
 
 /**
  * The grid drawn behind the widgets while editing: one line where each column and row starts, so
@@ -235,7 +235,7 @@ function DashboardView({
       {editing && (
         <div
           role="status"
-          className="pf-fade-in rounded-md border border-blue-300 bg-blue-50 px-3 py-2 text-sm text-blue-900 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-100"
+          className="pf-fade-in rounded-md border border-brand-300 bg-brand-50 px-3 py-2 text-sm text-brand-900 dark:border-brand-800 dark:bg-brand-950 dark:text-brand-100"
         >
           <strong>Editing your dashboard.</strong> Drag a widget by its title to move it, and drag
           any edge or corner to resize it. Everything snaps to the grid. Press <strong>Done</strong>{" "}

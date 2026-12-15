@@ -3,8 +3,8 @@ import { useEffect, useState } from "react";
 import { dismissToast, subscribeToasts, type Toast, type ToastKind } from "../../lib/toast";
 
 const STYLE: Record<ToastKind, { Icon: typeof Info; color: string }> = {
-  success: { Icon: CircleCheck, color: "text-green-600 dark:text-green-400" },
-  info: { Icon: Info, color: "text-blue-600 dark:text-blue-400" },
+  success: { Icon: CircleCheck, color: "text-gain-600 dark:text-gain-400" },
+  info: { Icon: Info, color: "text-brand-600 dark:text-brand-400" },
   warning: { Icon: TriangleAlert, color: "text-amber-600 dark:text-amber-400" },
   error: { Icon: CircleAlert, color: "text-red-600 dark:text-red-400" },
 };
@@ -36,7 +36,7 @@ export function Toaster() {
                   dismissToast(t.id);
                   void t.action!.run();
                 }}
-                className="shrink-0 rounded px-1.5 font-medium text-blue-700 hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-slate-700"
+                className="shrink-0 rounded px-1.5 font-medium text-brand-700 hover:bg-brand-50 dark:text-brand-300 dark:hover:bg-slate-700"
               >
                 {t.action.label}
               </button>

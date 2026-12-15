@@ -50,7 +50,7 @@ const KINDS: Array<{ kind: FlowKind; label: string; color: string; hint: string 
   {
     kind: "tax",
     label: "Tax",
-    color: "#ef4444",
+    color: "#d1543b",
     hint: "Works itself out from the income flowing in.",
   },
   {
@@ -63,7 +63,7 @@ const KINDS: Array<{ kind: FlowKind; label: string; color: string; hint: string 
   {
     kind: "savings",
     label: "Savings",
-    color: "#22c55e",
+    color: "#3a944b",
     hint: "Savings and investments, with growth.",
   },
   {
@@ -438,7 +438,7 @@ export function FlowMap() {
                       textAnchor="middle"
                       className="fill-slate-600 text-[11px] font-medium dark:fill-slate-300"
                       style={{ paintOrder: "stroke" }}
-                      stroke="var(--pf-label-halo, #f8fafc)"
+                      stroke="var(--pf-label-halo, #f7f9f9)"
                       strokeWidth={3}
                     >
                       {money(amount)}
@@ -450,7 +450,7 @@ export function FlowMap() {
               {pending && nodeById.get(pending.from) && (
                 <path
                   d={routeToPoint(boxOf(nodeById.get(pending.from)!), pending)}
-                  stroke="#94a3b8"
+                  stroke="#92a2a4"
                   strokeWidth={2}
                   strokeDasharray="6 4"
                   fill="none"
@@ -472,7 +472,7 @@ export function FlowMap() {
                     <g>
                       <path
                         d={routeToPoint(boxOf(a), dragLink)}
-                        stroke={deleting ? "#ef4444" : "#94a3b8"}
+                        stroke={deleting ? "#d1543b" : "#92a2a4"}
                         strokeWidth={3}
                         strokeDasharray="6 4"
                         fill="none"
@@ -593,7 +593,7 @@ export function FlowMap() {
               {
                 key: "total",
                 label: "Savings and pre-tax accounts",
-                color: "#22c55e",
+                color: "#3a944b",
                 points: growth.map((p) => ({
                   date: `${2026 + p.year}-01-01`,
                   value: Math.round(p.total * 100),

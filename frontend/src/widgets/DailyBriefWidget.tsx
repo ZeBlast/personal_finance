@@ -185,7 +185,7 @@ export default defineWidget({
           <div className="space-y-2 text-sm">
             <div>
               <div
-                className={`text-2xl font-semibold tabular-nums ${data.shortMinor > 0 ? "text-red-600 dark:text-red-400" : ""}`}
+                className={`text-2xl font-semibold tabular-nums ${data.shortMinor > 0 ? "text-loss-600 dark:text-loss-400" : ""}`}
               >
                 {money(data.safeToSpendMinor)}
               </div>
@@ -246,7 +246,7 @@ export default defineWidget({
                 money in.{" "}
                 <button
                   type="button"
-                  className="text-blue-600 underline dark:text-blue-400"
+                  className="text-brand-600 underline dark:text-brand-400"
                   onClick={() => void pickIncome("")}
                 >
                   Use the next income
@@ -254,7 +254,7 @@ export default defineWidget({
               </p>
             )}
             <details>
-              <summary className="cursor-pointer text-xs text-blue-600">
+              <summary className="cursor-pointer text-xs text-brand-600">
                 How this is worked out
               </summary>
               <ul className="mt-1 space-y-1">
@@ -274,7 +274,7 @@ export default defineWidget({
             </details>
             <p className="text-xs text-slate-500">
               {holdBackNote(data, money)}{" "}
-              <Link to="/planning" className="text-blue-600 underline">
+              <Link to="/planning" className="text-brand-600 underline">
                 Cash forecast
               </Link>
             </p>

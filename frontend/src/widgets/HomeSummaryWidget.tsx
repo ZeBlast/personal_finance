@@ -72,7 +72,7 @@ export default defineWidget({
             <div className="grid gap-x-10 gap-y-3 @min-[44rem]:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
               <div>
                 <p
-                  className={`text-4xl font-semibold tracking-tight tabular-nums ${b.shortMinor > 0 ? "text-red-700 dark:text-red-400" : ""}`}
+                  className={`text-4xl font-semibold tracking-tight tabular-nums ${b.shortMinor > 0 ? "text-loss-700 dark:text-loss-400" : ""}`}
                 >
                   <AnimatedNumber value={b.safeToSpendMinor} format={money} />
                 </p>
@@ -98,7 +98,7 @@ export default defineWidget({
                   <p className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
                     <Check
                       aria-hidden="true"
-                      className="h-4 w-4 text-green-700 dark:text-green-400"
+                      className="h-4 w-4 text-gain-700 dark:text-gain-400"
                     />
                     Nothing needs you right now.
                   </p>

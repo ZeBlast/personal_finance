@@ -2,7 +2,7 @@ import { AlertTriangle, Check, CircleDot, TrendingUp } from "lucide-react";
 import { STATUS_WORD, historyWords } from "../../lib/caps";
 import type { Budget, CapStatus } from "../../types/analytics";
 
-const OVER_STRIPES = "repeating-linear-gradient(135deg, #dc2626 0 4px, #f87171 4px 7px)";
+const OVER_STRIPES = "repeating-linear-gradient(135deg, #d1543b 0 4px, #eea595 4px 7px)";
 
 /**
  * Spending against a cap. The bar is what has been spent; past the cap line it turns striped red. In
@@ -31,7 +31,7 @@ export function CapMeter({
   const spent = Math.max(0, spentMinor);
   const domain = Math.max(cap, spent, projectedMinor ?? 0, 1);
   const at = (minor: number): string => `${(Math.min(minor, domain) / domain) * 100}%`;
-  const fill = color ?? "#2563eb";
+  const fill = color ?? "#2a8f88";
   return (
     <div
       role="meter"
@@ -85,7 +85,7 @@ const STATUS_LOOK: Record<CapStatus, { Icon: typeof Check; className: string }> 
   over: { Icon: AlertTriangle, className: "text-red-700 dark:text-red-400" },
   risk: { Icon: TrendingUp, className: "text-amber-700 dark:text-amber-400" },
   full: { Icon: CircleDot, className: "text-slate-600 dark:text-slate-300" },
-  ok: { Icon: Check, className: "text-green-700 dark:text-green-400" },
+  ok: { Icon: Check, className: "text-gain-700 dark:text-gain-400" },
 };
 
 /** A cap's state as an icon and a word, so it is never told by color alone. */
@@ -127,7 +127,7 @@ export function CapHistoryChart({ history }: { history: NonNullable<Budget["hist
               width={barWidth}
               height={height - y(h.spentMinor)}
               rx={1.5}
-              className={`pf-grow-up ${over ? "fill-red-500" : "fill-slate-300 dark:fill-slate-600"}`}
+              className={`pf-grow-up ${over ? "fill-loss-500" : "fill-slate-300 dark:fill-slate-600"}`}
             />
             {h.capMinor !== null && (
               <line

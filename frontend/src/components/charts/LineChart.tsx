@@ -342,7 +342,7 @@ export function LineChart({
           aria-label={summary}
           tabIndex={0}
           style={maxHeight ? { maxHeight } : undefined}
-          className="h-auto w-full cursor-crosshair touch-none rounded outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+          className="h-auto w-full cursor-crosshair touch-none rounded outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
           onPointerMove={onMove}
           onPointerDown={onMove}
           onPointerLeave={leave}

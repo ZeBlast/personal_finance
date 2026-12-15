@@ -19,12 +19,12 @@ describe("calendar Show chips", () => {
     );
     const on = screen.getByRole("button", { name: "Recorded" });
     expect(on.getAttribute("aria-pressed")).toBe("true");
-    expect(on.className).toContain("bg-blue-600");
+    expect(on.className).toContain("bg-brand-600");
     expect(on.querySelector("svg")).not.toBeNull();
 
     const off = screen.getByRole("button", { name: "Pending" });
     expect(off.getAttribute("aria-pressed")).toBe("false");
-    expect(off.className).not.toContain("bg-blue-600");
+    expect(off.className).not.toContain("bg-brand-600");
     expect(off.className).toContain("border-slate-300");
   });
 

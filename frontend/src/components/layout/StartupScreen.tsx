@@ -6,7 +6,7 @@ import type { BackendStatus } from "../../hooks/useBackendStatus";
  */
 export function StartupScreen({ status }: { status: Exclude<BackendStatus, { state: "ready" }> }) {
   return (
-    <div className="flex h-screen items-center justify-center bg-white p-6 text-center text-slate-900 dark:bg-slate-900 dark:text-slate-100">
+    <div className="flex h-screen items-center justify-center bg-surface p-6 text-center text-ink">
       {status.state === "down" ? (
         <div role="alert" className="max-w-md">
           <h1 className="text-lg font-semibold">Personal Finance could not start</h1>
@@ -21,7 +21,7 @@ export function StartupScreen({ status }: { status: Exclude<BackendStatus, { sta
         <div role="status" className="max-w-md">
           <div
             aria-hidden="true"
-            className="mx-auto h-6 w-6 rounded-full border-2 border-slate-200 border-t-blue-600 motion-safe:animate-spin dark:border-slate-700 dark:border-t-blue-400"
+            className="mx-auto h-6 w-6 rounded-full border-2 border-slate-200 border-t-brand-600 motion-safe:animate-spin dark:border-slate-700 dark:border-t-brand-400"
           />
           <p className="mt-3 text-sm font-medium">Starting Personal Finance...</p>
           {status.slow && (

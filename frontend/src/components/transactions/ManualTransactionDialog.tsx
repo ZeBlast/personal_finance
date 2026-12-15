@@ -247,7 +247,7 @@ export function ManualTransactionDialog({
             {onSplit && transaction && (
               <button
                 type="button"
-                className="mt-1 text-xs text-blue-700 underline dark:text-blue-400"
+                className="mt-1 text-xs text-brand-700 underline dark:text-brand-400"
                 onClick={() =>
                   dirty ? setError("Save or cancel your changes first, then split it.") : onSplit()
                 }

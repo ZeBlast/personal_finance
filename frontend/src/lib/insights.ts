@@ -21,10 +21,10 @@ export function utilizationTone(percent: number): {
   label: string;
   color: string;
 } {
-  if (percent < 30) return { tone: "good", label: "Low", color: "#16a34a" };
+  if (percent < 30) return { tone: "good", label: "Low", color: "#3a944b" };
   if (percent < 50) return { tone: "fair", label: "Moderate", color: "#ca8a04" };
   if (percent < 75) return { tone: "high", label: "High", color: "#ea580c" };
-  return { tone: "veryHigh", label: "Very high", color: "#dc2626" };
+  return { tone: "veryHigh", label: "Very high", color: "#d1543b" };
 }
 
 /** "today", "tomorrow", "in 5 days", "yesterday", "3 days ago". */

@@ -98,7 +98,7 @@ export function SecurityPanel() {
             role="status"
             className={
               saved
-                ? "text-green-800 dark:text-green-300"
+                ? "text-gain-800 dark:text-gain-300"
                 : "rounded bg-amber-50 px-2 py-1 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200"
             }
           >
@@ -144,7 +144,7 @@ export function SecurityPanel() {
                 {!saved && (
                   <button
                     type="button"
-                    className="rounded-md bg-green-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-green-800"
+                    className="rounded-md bg-gain-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-gain-800"
                     onClick={() => void markSaved()}
                   >
                     I saved it somewhere safe

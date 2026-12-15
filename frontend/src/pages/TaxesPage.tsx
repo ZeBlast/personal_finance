@@ -384,7 +384,7 @@ function TaxWorkspace({
             <button
               type="button"
               onClick={() => setShowTx((v) => !v)}
-              className="text-sm text-blue-700 hover:underline dark:text-blue-400"
+              className="text-sm text-brand-700 hover:underline dark:text-brand-400"
             >
               {showTx ? "Hide" : "Show"}
             </button>
@@ -537,13 +537,13 @@ function SourceRow({
                 ? "bg-teal-100 text-teal-900"
                 : s.kind === "manual"
                   ? "bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200"
-                  : "bg-green-100 text-green-900 dark:bg-green-950/60 dark:text-green-200"
+                  : "bg-gain-100 text-gain-900 dark:bg-gain-950/60 dark:text-gain-200"
             }`}
           >
             {s.kind === "credit" ? "Credit" : s.kind === "manual" ? "Added by hand" : "Income"}
           </span>
           {found?.paycheck && (
-            <p className="mt-0.5 text-xs text-green-700 dark:text-green-400">
+            <p className="mt-0.5 text-xs text-gain-700 dark:text-gain-400">
               Paycheck: {PAY_CADENCE[found.paycheck.cadence] ?? found.paycheck.cadence}, usually{" "}
               {formatMinor(found.paycheck.typicalMinor, "USD")}
               {found.paycheck.paydaysLeft > 0
@@ -676,7 +676,7 @@ function IncomeTable({ rows }: { rows: IncomeTx[] }) {
               <td className="px-2 py-1.5 text-slate-600 dark:text-slate-300">{t.source}</td>
               <td className="px-2 py-1.5">{t.categoryName ?? "Uncategorized"}</td>
               <td className="px-2 py-1.5">{t.accountName}</td>
-              <td className="px-2 py-1.5 text-right whitespace-nowrap text-green-700 tabular-nums dark:text-green-400">
+              <td className="px-2 py-1.5 text-right whitespace-nowrap text-gain-700 tabular-nums dark:text-gain-400">
                 +{formatMinor(t.amountMinor, "USD")}
               </td>
               <td className="px-2 py-1.5">
@@ -738,7 +738,7 @@ function Balance({ label, n }: { label: string; n: number }) {
     <div className="flex justify-between gap-3">
       <dt>{label}</dt>
       <dd
-        className={`tabular-nums ${n > 0 ? "text-red-600" : "text-green-700 dark:text-green-400"}`}
+        className={`tabular-nums ${n > 0 ? "text-loss-600" : "text-gain-700 dark:text-gain-400"}`}
       >
         {n > 0 ? `${usd(n)} still to pay` : `${usd(-n)} coming back`}
       </dd>

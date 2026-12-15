@@ -248,7 +248,7 @@ function ChangeBadge({
         bad
           ? "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200"
           : c.kind === "price_down"
-            ? "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200"
+            ? "bg-gain-100 text-gain-800 dark:bg-gain-900/40 dark:text-gain-200"
             : "bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200"
       }`}
     >

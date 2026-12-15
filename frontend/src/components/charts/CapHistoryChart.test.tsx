@@ -6,7 +6,7 @@ import { CapHistoryChart } from "./CapMeter";
 afterEach(cleanup);
 
 describe("a cap's history chart", () => {
-  it("colours a bar red only for a month over its cap", () => {
+  it("colours a bar as a loss only for a month over its cap", () => {
     const { container } = render(
       <CapHistoryChart
         history={[
@@ -17,9 +17,9 @@ describe("a cap's history chart", () => {
       />,
     );
     const bars = [...container.querySelectorAll("rect")].map((r) => r.getAttribute("class") ?? "");
-    expect(bars[0]).toContain("fill-red-500");
+    expect(bars[0]).toContain("fill-loss-500");
     expect(bars[1]).toContain("fill-slate-300");
-    expect(bars[1]).not.toContain("red");
+    expect(bars[1]).not.toContain("loss");
     expect(bars[2]).toContain("fill-slate-300");
   });
 });

@@ -46,7 +46,7 @@ export default defineWidget({
             <p className="text-sm">
               <span className="text-slate-500">Over these months: </span>
               <span
-                className={`font-semibold tabular-nums ${net < 0 ? "text-red-600 dark:text-red-400" : "text-green-700 dark:text-green-400"}`}
+                className={`font-semibold tabular-nums ${net < 0 ? "text-loss-600 dark:text-loss-400" : "text-gain-700 dark:text-gain-400"}`}
               >
                 {net >= 0 ? "+" : ""}
                 {formatMinor(net, "USD")}

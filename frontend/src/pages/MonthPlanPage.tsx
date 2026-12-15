@@ -75,7 +75,7 @@ export function MonthPlanPage() {
         {month !== thisMonth && (
           <button
             type="button"
-            className="text-sm text-blue-700 hover:underline dark:text-blue-400"
+            className="text-sm text-brand-700 hover:underline dark:text-brand-400"
             onClick={() => setMonth(thisMonth)}
           >
             This month
@@ -96,7 +96,7 @@ export function MonthPlanPage() {
               <div className="text-xs text-slate-500 dark:text-slate-400">Left to plan</div>
               <div
                 className={`text-3xl font-semibold tabular-nums ${
-                  left.tone === "short" ? "text-red-600 dark:text-red-400" : ""
+                  left.tone === "short" ? "text-loss-600 dark:text-loss-400" : ""
                 }`}
               >
                 {money(data.leftMinor)}
@@ -125,7 +125,7 @@ export function MonthPlanPage() {
                       {section.link && (
                         <Link
                           to={section.link.to}
-                          className="ml-2 text-xs font-normal text-blue-700 hover:underline dark:text-blue-400"
+                          className="ml-2 text-xs font-normal text-brand-700 hover:underline dark:text-brand-400"
                         >
                           {section.link.label}
                         </Link>

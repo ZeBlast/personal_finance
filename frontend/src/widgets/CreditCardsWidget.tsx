@@ -32,7 +32,7 @@ export default defineWidget({
                   <span
                     aria-hidden="true"
                     className="h-2.5 w-2.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: card.color ?? "#94a3b8" }}
+                    style={{ backgroundColor: card.color ?? "#92a2a4" }}
                   />
                   <span className="truncate font-medium">{card.name}</span>
                 </span>

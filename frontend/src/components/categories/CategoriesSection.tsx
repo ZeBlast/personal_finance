@@ -25,7 +25,7 @@ export function CategoryForm({
   const id = useId();
   const [name, setName] = useState(category?.name ?? "");
   const [parentId, setParentId] = useState(category?.parentId ? String(category.parentId) : "");
-  const [color, setColor] = useState(category?.color ?? "#2563eb");
+  const [color, setColor] = useState(category?.color ?? "#2a8f88");
   const [treatment, setTreatment] = useState<string>(category?.incomeTreatment ?? "");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -223,7 +223,7 @@ export function CategoriesSection({ onChanged }: { onChanged: () => void }) {
           <span
             aria-hidden="true"
             className="h-3 w-3 shrink-0 rounded-full"
-            style={{ backgroundColor: c.color ?? "#94a3b8" }}
+            style={{ backgroundColor: c.color ?? "#92a2a4" }}
           />
           <span
             className={`min-w-0 truncate ${c.active ? "font-medium" : "text-slate-400 line-through"}`}
@@ -281,7 +281,7 @@ export function CategoriesSection({ onChanged }: { onChanged: () => void }) {
       {notice && (
         <p
           role={notice.kind === "error" ? "alert" : "status"}
-          className={`rounded-md px-3 py-2 text-sm ${notice.kind === "error" ? "bg-red-100 text-red-900 dark:bg-red-950/60 dark:text-red-200" : "bg-blue-100 text-blue-900 dark:bg-blue-950/60 dark:text-blue-200"}`}
+          className={`rounded-md px-3 py-2 text-sm ${notice.kind === "error" ? "bg-red-100 text-red-900 dark:bg-red-950/60 dark:text-red-200" : "bg-brand-100 text-brand-900 dark:bg-brand-950/60 dark:text-brand-200"}`}
         >
           {notice.text}
         </p>

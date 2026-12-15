@@ -74,7 +74,7 @@ export function UpdateCheck({ version }: { version: string | null }) {
         your data is backed up automatically before a new version first runs.
       </p>
       {state.kind === "available" ? (
-        <div className="space-y-2 rounded-md border border-blue-200 bg-blue-50 p-3 text-sm dark:border-blue-900 dark:bg-blue-950/40">
+        <div className="space-y-2 rounded-md border border-brand-200 bg-brand-50 p-3 text-sm dark:border-brand-900 dark:bg-brand-950/40">
           <p className="font-medium">Version {state.update.version} is available.</p>
           {state.update.body && (
             <p className="whitespace-pre-wrap text-slate-600 dark:text-slate-300">
@@ -84,7 +84,7 @@ export function UpdateCheck({ version }: { version: string | null }) {
           <button
             type="button"
             onClick={() => void install(state.update)}
-            className="rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700"
+            className="rounded-md bg-brand-600 px-3 py-2 text-sm font-medium text-white hover:bg-brand-700"
           >
             Install and restart
           </button>
@@ -104,7 +104,7 @@ export function UpdateCheck({ version }: { version: string | null }) {
         </button>
       )}
       {state.kind === "current" && (
-        <p role="status" className="text-sm text-green-700 dark:text-green-400">
+        <p role="status" className="text-sm text-gain-700 dark:text-gain-400">
           You have the latest version.
         </p>
       )}

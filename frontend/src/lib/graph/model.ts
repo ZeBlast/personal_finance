@@ -154,10 +154,10 @@ export const DEFAULT_OPTIONS: ModelOptions = {
 };
 
 const INSTITUTION_COLOR = "#a78bfa";
-const INCOME_COLOR = "#22c55e";
+const INCOME_COLOR = "#3a944b";
 const TRANSFER_COLOR = "#38bdf8";
 const PERSON_COLOR = "#f97316";
-const UNCATEGORIZED_COLOR = "#94a3b8";
+const UNCATEGORIZED_COLOR = "#92a2a4";
 
 /** The institution id the server gives accounts kept by hand (never grouped). */
 export const MANUAL_INSTITUTION = "manual";
@@ -439,8 +439,8 @@ export function neighbours(model: Model): Map<string, Set<string>> {
 }
 
 export const LINK_COLORS: Record<LinkKind, string> = {
-  owns: "#64748b",
-  spends: "#64748b",
+  owns: "#637376",
+  spends: "#637376",
   income: INCOME_COLOR,
   transfer: TRANSFER_COLOR,
   external: PERSON_COLOR,

@@ -92,14 +92,14 @@ export function WeekByWeek({
                 onClick={() => onPick(on ? null : w)}
                 className={`grid w-full grid-cols-[6.5rem_minmax(0,1fr)_auto] items-center gap-2 rounded px-1.5 py-1 text-left text-xs ${
                   on
-                    ? "bg-blue-50 ring-1 ring-blue-500 dark:bg-blue-950/50"
+                    ? "bg-brand-50 ring-1 ring-brand-500 dark:bg-brand-950/50"
                     : "hover:bg-slate-50 dark:hover:bg-slate-800"
                 }`}
               >
                 <span className="font-medium whitespace-nowrap">{weekLabel(w)}</span>
                 <span className="space-y-0.5" aria-hidden="true">
                   <span
-                    className="block h-1.5 rounded-full bg-green-600 dark:bg-green-400"
+                    className="block h-1.5 rounded-full bg-gain-600 dark:bg-gain-400"
                     style={{ width: `${(w.inMinor / most) * 100}%` }}
                   />
                   <span
@@ -109,7 +109,7 @@ export function WeekByWeek({
                 </span>
                 <span className="text-right tabular-nums">
                   <span
-                    className={`block font-medium ${w.lowestMinor < 0 ? "text-red-600 dark:text-red-400" : ""}`}
+                    className={`block font-medium ${w.lowestMinor < 0 ? "text-loss-600 dark:text-loss-400" : ""}`}
                   >
                     {money(w.endBalanceMinor)}
                   </span>
@@ -129,7 +129,7 @@ export function WeekByWeek({
         <span className="flex items-center gap-1">
           <span
             aria-hidden="true"
-            className="h-1.5 w-3 rounded-full bg-green-600 dark:bg-green-400"
+            className="h-1.5 w-3 rounded-full bg-gain-600 dark:bg-gain-400"
           />
           In
         </span>
@@ -174,7 +174,7 @@ export function ByKind({
                 </span>
                 <span className="tabular-nums whitespace-nowrap">
                   {k.inMinor > 0 && (
-                    <span className="text-green-700 dark:text-green-400">+{money(k.inMinor)}</span>
+                    <span className="text-gain-700 dark:text-gain-400">+{money(k.inMinor)}</span>
                   )}
                   {k.inMinor > 0 && k.outMinor > 0 ? " " : ""}
                   {k.outMinor > 0 && <span>−{money(k.outMinor)}</span>}
@@ -185,7 +185,7 @@ export function ByKind({
                 className="mt-0.5 block h-1.5 rounded-full bg-slate-100 dark:bg-slate-700"
               >
                 <span
-                  className={`block h-full rounded-full ${k.outMinor >= k.inMinor ? "bg-red-500 dark:bg-red-400" : "bg-green-600 dark:bg-green-400"}`}
+                  className={`block h-full rounded-full ${k.outMinor >= k.inMinor ? "bg-loss-500 dark:bg-loss-400" : "bg-gain-600 dark:bg-gain-400"}`}
                   style={{ width: `${(Math.max(k.inMinor, k.outMinor) / most) * 100}%` }}
                 />
               </span>
@@ -200,7 +200,7 @@ export function ByKind({
                   onClick={() => onPick(on ? "all" : k.source)}
                   className={`block w-full rounded px-1.5 py-1 text-left ${
                     on
-                      ? "bg-blue-50 ring-1 ring-blue-500 dark:bg-blue-950/50"
+                      ? "bg-brand-50 ring-1 ring-brand-500 dark:bg-brand-950/50"
                       : "hover:bg-slate-50 dark:hover:bg-slate-800"
                   }`}
                 >
@@ -284,7 +284,7 @@ export function UpcomingTable({
             <button
               type="button"
               onClick={() => onFilter({ ...filter, range: null })}
-              className="flex items-center gap-1 rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-900 dark:bg-blue-950 dark:text-blue-200"
+              className="flex items-center gap-1 rounded-full bg-brand-100 px-2 py-0.5 text-xs font-medium text-brand-900 dark:bg-brand-950 dark:text-brand-200"
             >
               {weekLabel(filter.range)}
               <X aria-hidden="true" className="h-3 w-3" />
@@ -334,7 +334,7 @@ export function UpcomingTable({
             <button
               type="button"
               onClick={() => onFilter(NO_FILTER)}
-              className="text-xs text-blue-700 underline dark:text-blue-300"
+              className="text-xs text-brand-700 underline dark:text-brand-300"
             >
               Show everything
             </button>
@@ -368,13 +368,13 @@ export function UpcomingTable({
                   </span>
                 </td>
                 <td
-                  className={`py-1 text-right tabular-nums ${e.amountMinor > 0 ? "text-green-700 dark:text-green-400" : ""}`}
+                  className={`py-1 text-right tabular-nums ${e.amountMinor > 0 ? "text-gain-700 dark:text-gain-400" : ""}`}
                 >
                   {e.amountMinor > 0 ? "+" : ""}
                   {money(e.amountMinor)}
                 </td>
                 <td
-                  className={`py-1 text-right tabular-nums ${d.balanceMinor < 0 ? "text-red-600" : "text-slate-500"}`}
+                  className={`py-1 text-right tabular-nums ${d.balanceMinor < 0 ? "text-loss-600" : "text-slate-500"}`}
                 >
                   {i === d.events.length - 1 ? money(d.balanceMinor) : ""}
                 </td>

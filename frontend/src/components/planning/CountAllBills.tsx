@@ -47,7 +47,7 @@ export function CountAllBills({ bills, onDone }: { bills: CardBill[]; onDone: ()
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-sm dark:border-blue-900 dark:bg-blue-950/40">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-brand-200 bg-brand-50 px-3 py-2 text-sm dark:border-brand-900 dark:bg-brand-950/40">
       <span>
         {ready.length} cards have their statement days set, but their bills are not counted in the
         cash forecast or tracked as paid.
@@ -56,7 +56,7 @@ export function CountAllBills({ bills, onDone }: { bills: CardBill[]; onDone: ()
         type="button"
         disabled={busy}
         onClick={() => void countAll()}
-        className="rounded-md bg-blue-600 px-3 py-1.5 font-medium text-white disabled:opacity-50"
+        className="rounded-md bg-brand-600 px-3 py-1.5 font-medium text-white disabled:opacity-50"
       >
         {busy ? "Counting..." : `Count all ${ready.length} in the forecast`}
       </button>

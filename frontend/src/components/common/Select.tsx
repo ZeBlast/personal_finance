@@ -362,7 +362,7 @@ export function Select({
               placeholder="Search..."
               aria-label="Search the list"
               aria-controls={listId}
-              className="m-1 rounded border border-slate-300 bg-white px-2 py-1 text-sm outline-none focus:border-blue-500 dark:border-slate-600 dark:bg-slate-900"
+              className="m-1 rounded border border-slate-300 bg-white px-2 py-1 text-sm outline-none focus:border-brand-500 dark:border-slate-600 dark:bg-slate-900"
             />
           )}
           <ul
@@ -404,7 +404,7 @@ export function Select({
                   onClick={() => choose(o)}
                   style={{ paddingLeft: `${0.75 + o.depth * 1.1 + (o.group ? 0.5 : 0)}rem` }}
                   className={`flex cursor-default items-center gap-2 py-1.5 pr-3 ${
-                    o.disabled ? "text-slate-400" : i === active ? "bg-blue-600 text-white" : ""
+                    o.disabled ? "text-slate-400" : i === active ? "bg-brand-600 text-white" : ""
                   } ${o.depth === 0 && options.some((x) => x.depth > 0) ? "font-medium" : ""}`}
                 >
                   {o.depth > 0 && (

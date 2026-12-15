@@ -90,7 +90,7 @@ export function AllocationEditor({
           aria-live="polite"
           className={`ml-auto text-sm font-medium tabular-nums ${
             total === 100
-              ? "text-green-700 dark:text-green-400"
+              ? "text-gain-700 dark:text-gain-400"
               : "text-amber-700 dark:text-amber-400"
           }`}
         >

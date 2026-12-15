@@ -108,7 +108,7 @@ export function Attachments({ transactionId }: { transactionId: number }) {
               <button
                 type="button"
                 onClick={() => void open(a)}
-                className="truncate text-left text-blue-700 hover:underline dark:text-blue-300"
+                className="truncate text-left text-brand-700 hover:underline dark:text-brand-300"
               >
                 {a.mime === "application/pdf" ? "📄" : a.mime.startsWith("image/") ? "🖼" : "📝"}{" "}
                 {a.name}

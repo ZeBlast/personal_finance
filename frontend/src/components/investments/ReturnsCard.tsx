@@ -65,7 +65,7 @@ const tone = (rate: number | null) =>
   rate === null || rate === 0
     ? ""
     : rate > 0
-      ? "text-green-700 dark:text-green-400"
+      ? "text-gain-700 dark:text-gain-400"
       : "text-red-600 dark:text-red-400";
 
 /** How the investments did, with the money put in taken out: per period, and per account. */
@@ -140,7 +140,7 @@ export function ReturnsCard() {
       </div>
       {all && all.accounts.length > 1 && (
         <details className="mt-2 text-sm">
-          <summary className="cursor-pointer text-xs text-blue-600">By account</summary>
+          <summary className="cursor-pointer text-xs text-brand-600">By account</summary>
           <ul className="mt-1 space-y-1">
             {all.accounts.map((a) => (
               <li key={a.accountId} className="flex justify-between gap-2">

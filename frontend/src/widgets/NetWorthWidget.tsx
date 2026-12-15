@@ -48,11 +48,11 @@ export default defineWidget({
                 aria-hidden="true"
               >
                 <div
-                  className="bg-green-600 transition-[width] duration-500"
+                  className="bg-gain-600 transition-[width] duration-500"
                   style={{ width: `${total > 0 ? (o.assetsMinor / total) * 100 : 0}%` }}
                 />
                 <div
-                  className="bg-red-600 transition-[width] duration-500"
+                  className="bg-loss-600 transition-[width] duration-500"
                   style={{ width: `${total > 0 ? (o.liabilitiesMinor / total) * 100 : 0}%` }}
                 />
               </div>

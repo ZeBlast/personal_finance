@@ -167,7 +167,7 @@ export function BankCsvImportDialog({
                       <td className="px-2 py-1">{r.description}</td>
                       <td
                         className={`px-2 py-1 text-right whitespace-nowrap ${
-                          r.amountMinor > 0 ? "text-green-700 dark:text-green-400" : ""
+                          r.amountMinor > 0 ? "text-gain-700 dark:text-gain-400" : ""
                         }`}
                       >
                         {money(r.amountMinor)}

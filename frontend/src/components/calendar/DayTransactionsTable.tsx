@@ -103,7 +103,7 @@ export function DayTransactionsTable({
                   <td className="max-w-56 min-w-32 px-2 py-2">{o.accountName ?? ""}</td>
                   <td className="max-w-32 px-2 py-2 break-words">{o.person ?? ""}</td>
                   <td
-                    className={`min-w-28 px-2 py-2 text-right whitespace-nowrap tabular-nums ${o.direction === "in" ? "text-green-700 dark:text-green-400" : ""}`}
+                    className={`min-w-28 px-2 py-2 text-right whitespace-nowrap tabular-nums ${o.direction === "in" ? "text-gain-700 dark:text-gain-400" : ""}`}
                   >
                     {o.direction === "in"
                       ? `+${formatMinor(o.amountMinor, "USD")}`
@@ -141,7 +141,7 @@ export function DayTransactionsTable({
                       className="mr-1 inline-block h-2.5 w-2.5 rounded-full"
                       style={{
                         backgroundColor: t.category?.color ?? "transparent",
-                        border: t.category?.color ? undefined : "1px solid #94a3b8",
+                        border: t.category?.color ? undefined : "1px solid #92a2a4",
                       }}
                     />
                     {t.category?.name ?? "Uncategorized"}

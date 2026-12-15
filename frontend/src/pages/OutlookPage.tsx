@@ -162,19 +162,19 @@ export function OutlookPage() {
               {
                 key: "high",
                 label: "High growth",
-                color: "#16a34a",
+                color: "#3a944b",
                 points: outlook.points.map((p) => ({ date: `${p.year}-01-01`, value: p.high })),
               },
               {
                 key: "mid",
                 label: "Middle",
-                color: "#2563eb",
+                color: "#2a8f88",
                 points: outlook.points.map((p) => ({ date: `${p.year}-01-01`, value: p.mid })),
               },
               {
                 key: "low",
                 label: "Low growth",
-                color: "#94a3b8",
+                color: "#92a2a4",
                 points: outlook.points.map((p) => ({ date: `${p.year}-01-01`, value: p.low })),
               },
             ]}

@@ -91,7 +91,7 @@ export function UtilizationSection() {
                       <span
                         className={
                           c.toMinor > c.fromMinor
-                            ? "text-green-700 dark:text-green-400"
+                            ? "text-gain-700 dark:text-gain-400"
                             : "text-red-600 dark:text-red-400"
                         }
                       >

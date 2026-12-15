@@ -12,7 +12,7 @@ export function NotFound() {
       </p>
       <Link
         to="/"
-        className="inline-block rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700"
+        className="inline-block rounded-md bg-brand-600 px-3 py-2 text-sm font-medium text-white hover:bg-brand-700"
       >
         Go to the dashboard
       </Link>

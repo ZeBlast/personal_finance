@@ -75,7 +75,7 @@ export function NetworkPage() {
                 type="button"
                 aria-pressed={range === r.id}
                 onClick={() => setRange(r.id)}
-                className={`px-3 py-1.5 text-sm ${range === r.id ? "bg-blue-600 text-white" : "hover:bg-slate-100 dark:hover:bg-slate-700"}`}
+                className={`px-3 py-1.5 text-sm ${range === r.id ? "bg-brand-600 text-white" : "hover:bg-slate-100 dark:hover:bg-slate-700"}`}
               >
                 {r.label}
               </button>

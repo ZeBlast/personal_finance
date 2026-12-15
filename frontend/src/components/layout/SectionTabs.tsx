@@ -34,7 +34,7 @@ export function SectionTabs({ area }: { area: AppArea }) {
           className={({ isActive }) =>
             `-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 text-sm whitespace-nowrap ${
               isActive
-                ? "border-blue-600 font-medium text-blue-700 dark:text-blue-300"
+                ? "border-brand-600 font-medium text-brand-700 dark:text-brand-300"
                 : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
             }`
           }

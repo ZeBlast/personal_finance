@@ -318,7 +318,7 @@ export function PlacesPage() {
                           type="button"
                           disabled={deciding}
                           onClick={() => void saveMove()}
-                          className="rounded-md bg-blue-600 px-2 py-0.5 text-white hover:bg-blue-700 disabled:opacity-50"
+                          className="rounded-md bg-brand-600 px-2 py-0.5 text-white hover:bg-brand-700 disabled:opacity-50"
                         >
                           Save position
                         </button>
@@ -408,7 +408,7 @@ export function PlacesPage() {
               {replayEnd !== null && (
                 <button
                   type="button"
-                  className="text-blue-700 hover:underline dark:text-blue-400"
+                  className="text-brand-700 hover:underline dark:text-brand-400"
                   onClick={() => {
                     setPlaying(false);
                     setReplayEnd(null);
@@ -441,7 +441,7 @@ export function PlacesPage() {
                 {cells.size > 0 && (
                   <button
                     type="button"
-                    className="text-blue-700 hover:underline dark:text-blue-400"
+                    className="text-brand-700 hover:underline dark:text-brand-400"
                     onClick={() => setCells(new Set())}
                   >
                     Clear the hours chosen ({cells.size})

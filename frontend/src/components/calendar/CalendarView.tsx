@@ -66,7 +66,7 @@ function DayDetail({ date, accountId }: { date: string; accountId: string }) {
               <span
                 aria-hidden="true"
                 className="h-2.5 w-2.5 shrink-0 rounded-full"
-                style={{ backgroundColor: t.accountColor ?? "#94a3b8" }}
+                style={{ backgroundColor: t.accountColor ?? "#92a2a4" }}
               />
               <span className="truncate">{t.merchant}</span>
               {t.pending && (
@@ -80,7 +80,7 @@ function DayDetail({ date, accountId }: { date: string; accountId: string }) {
               )}
             </span>
             <span
-              className={`shrink-0 tabular-nums ${t.amountMinor < 0 ? "font-medium text-green-700 dark:text-green-400" : ""}`}
+              className={`shrink-0 tabular-nums ${t.amountMinor < 0 ? "font-medium text-gain-700 dark:text-gain-400" : ""}`}
             >
               {t.amountMinor < 0 ? "+" : ""}
               {formatMinor(-t.amountMinor, t.currency)}
@@ -137,7 +137,7 @@ export function CalendarView({ accountId, compact }: { accountId: string; compac
                 setMonth(monthOf(todayDay));
                 setSelected(null);
               }}
-              className="text-xs text-blue-600 underline"
+              className="text-xs text-brand-600 underline"
             >
               Today
             </button>
@@ -179,16 +179,16 @@ export function CalendarView({ accountId, compact }: { accountId: string; compac
               onClick={() => setSelected(isSelected ? null : date)}
               className={`flex flex-col items-stretch rounded border px-1 py-1 text-left text-xs ${compact ? "min-h-12" : "min-h-16"} ${
                 isSelected
-                  ? "border-blue-600 bg-blue-50 dark:bg-blue-950"
+                  ? "border-brand-600 bg-brand-50 dark:bg-brand-950"
                   : date === todayDay
-                    ? "border-blue-400"
+                    ? "border-brand-400"
                     : "border-slate-200 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
               }`}
             >
               <span
                 className={
                   date === todayDay
-                    ? "font-bold text-blue-700 dark:text-blue-400"
+                    ? "font-bold text-brand-700 dark:text-brand-400"
                     : "text-slate-600 dark:text-slate-300"
                 }
               >
@@ -202,7 +202,7 @@ export function CalendarView({ accountId, compact }: { accountId: string; compac
                     </span>
                   )}
                   {!compact && day.inflowMinor > 0 && (
-                    <span className="truncate tabular-nums text-green-700 dark:text-green-400">
+                    <span className="truncate tabular-nums text-gain-700 dark:text-gain-400">
                       +{formatMinor(day.inflowMinor, "USD")}
                     </span>
                   )}
@@ -213,7 +213,7 @@ export function CalendarView({ accountId, compact }: { accountId: string; compac
                         aria-hidden="true"
                         title={`${a.name}: ${a.count}`}
                         className="h-2 w-2 rounded-full"
-                        style={{ backgroundColor: a.color ?? "#94a3b8" }}
+                        style={{ backgroundColor: a.color ?? "#92a2a4" }}
                       />
                     ))}
                     {compact && <span className="text-[10px] text-slate-500">{day.count}</span>}

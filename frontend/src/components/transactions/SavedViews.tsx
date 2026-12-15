@@ -114,7 +114,7 @@ export function SavedViews<F>({
         ) : (
           <button
             type="button"
-            className={`${chip} text-blue-700 dark:text-blue-300`}
+            className={`${chip} text-brand-700 dark:text-brand-300`}
             onClick={() => setNaming(true)}
           >
             + Save this view

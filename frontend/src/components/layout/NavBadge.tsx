@@ -33,7 +33,7 @@ export function areaBadge(badges: Badges, areaPath: string): Badge | null {
 export function NavBadge({ badge, active = false }: { badge: Badge | null; active?: boolean }) {
   if (!badge) return null;
   const tone = active
-    ? "bg-white/90 text-blue-700"
+    ? "bg-white/90 text-brand-700"
     : badge.tone === "warn"
       ? "bg-amber-500 text-white"
       : "bg-slate-200 text-slate-700 dark:bg-slate-600 dark:text-slate-100";

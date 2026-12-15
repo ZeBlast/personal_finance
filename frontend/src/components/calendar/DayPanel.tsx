@@ -52,7 +52,7 @@ function Figure({
       <div
         className={`text-base font-semibold tabular-nums ${
           tone === "good"
-            ? "text-green-700 dark:text-green-400"
+            ? "text-gain-700 dark:text-gain-400"
             : tone === "bad"
               ? "text-red-700 dark:text-red-400"
               : tone === "debt"
@@ -161,7 +161,7 @@ function MoreFigures({ s, single }: { s: PeriodSummary; single: boolean }) {
                     <span
                       aria-hidden="true"
                       className="h-2.5 w-2.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: cat.color ?? "#94a3b8" }}
+                      style={{ backgroundColor: cat.color ?? "#92a2a4" }}
                     />
                     <span className="truncate">{cat.label}</span>
                   </span>
@@ -205,7 +205,7 @@ function BalanceFigures({ s, single }: { s: PeriodSummary; single: boolean }) {
         <span>Balances at the {at}</span>
         {b.changeMinor !== null && (
           <span
-            className={`font-medium tabular-nums ${b.changeMinor > 0 ? "text-green-700 dark:text-green-400" : b.changeMinor < 0 ? "text-red-700 dark:text-red-400" : ""}`}
+            className={`font-medium tabular-nums ${b.changeMinor > 0 ? "text-gain-700 dark:text-gain-400" : b.changeMinor < 0 ? "text-loss-700 dark:text-loss-400" : ""}`}
           >
             {signedMoney(b.changeMinor, c)} {single ? "over the day" : "over the span"}
           </span>
@@ -349,7 +349,7 @@ function TransactionList({
                 <span
                   aria-hidden="true"
                   className="h-2.5 w-2.5 shrink-0 rounded-full"
-                  style={{ backgroundColor: t.accountColor ?? "#94a3b8" }}
+                  style={{ backgroundColor: t.accountColor ?? "#92a2a4" }}
                 />
                 <button
                   type="button"
@@ -366,7 +366,7 @@ function TransactionList({
                 )}
               </span>
               <span
-                className={`shrink-0 tabular-nums ${t.amountMinor < 0 ? "font-medium text-green-700 dark:text-green-400" : ""}`}
+                className={`shrink-0 tabular-nums ${t.amountMinor < 0 ? "font-medium text-gain-700 dark:text-gain-400" : ""}`}
               >
                 {t.amountMinor < 0 ? "+" : ""}
                 {formatMinor(-t.amountMinor, t.currency)}
@@ -462,7 +462,7 @@ function EventRow({
           </div>
         </div>
         <span
-          className={`shrink-0 tabular-nums ${e.direction === "in" ? "font-medium text-green-700 dark:text-green-400" : ""}`}
+          className={`shrink-0 tabular-nums ${e.direction === "in" ? "font-medium text-gain-700 dark:text-gain-400" : ""}`}
         >
           {e.direction === "in" ? "+" : "−"}
           {formatMinor(e.amountMinor, "USD")}
@@ -834,7 +834,7 @@ export function DayPanel({
         {handAccounts.length === 0 && (
           <p className="text-xs text-slate-500">
             To add a transaction by hand, first{" "}
-            <Link to="/accounts" className="text-blue-600 underline">
+            <Link to="/accounts" className="text-brand-600 underline">
               add an account you keep by hand
             </Link>{" "}
             (a Cash account, for example). Expected transactions work with any account.
@@ -847,7 +847,7 @@ export function DayPanel({
             className={`rounded-md border px-3 py-2 text-sm ${
               notice.kind === "error"
                 ? "border-red-300 bg-red-50 text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200"
-                : "border-green-300 bg-green-50 text-green-900 dark:border-green-800 dark:bg-green-950 dark:text-green-200"
+                : "border-gain-300 bg-gain-50 text-gain-900 dark:border-gain-800 dark:bg-gain-950 dark:text-gain-200"
             }`}
           >
             {notice.text}
@@ -874,7 +874,7 @@ export function DayPanel({
               onKeyDown={tabKeys}
               className={`-mb-px border-b-2 px-3 py-2 text-sm ${
                 tab === t.id
-                  ? "border-blue-600 font-medium text-blue-700 dark:text-blue-400"
+                  ? "border-brand-600 font-medium text-brand-700 dark:text-brand-400"
                   : "border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-300"
               }`}
             >
@@ -888,7 +888,7 @@ export function DayPanel({
           id={`${ids}-panel`}
           aria-labelledby={`${ids}-tab-${tab}`}
           tabIndex={0}
-          className="rounded outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+          className="rounded outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
         >
           {tab === "transactions" && (
             <TransactionList
@@ -914,7 +914,7 @@ export function DayPanel({
                   <li key={n.date}>
                     <button
                       type="button"
-                      className="font-medium text-blue-700 hover:underline dark:text-blue-400"
+                      className="font-medium text-brand-700 hover:underline dark:text-brand-400"
                       onClick={() => onPickDay(n.date)}
                     >
                       {formatDay(n.date)}

@@ -44,7 +44,7 @@ export default defineWidget({
                   <span
                     aria-hidden="true"
                     className="h-2 w-2 rounded-full"
-                    style={{ backgroundColor: t.accountColor ?? "#94a3b8" }}
+                    style={{ backgroundColor: t.accountColor ?? "#92a2a4" }}
                   />
                   {formatDay(t.date)} · {t.accountName}
                   {t.category ? ` · ${t.category.name}` : ""}
@@ -52,7 +52,7 @@ export default defineWidget({
                 </div>
               </div>
               <span
-                className={`shrink-0 tabular-nums ${t.amountMinor < 0 ? "font-medium text-green-700 dark:text-green-400" : ""}`}
+                className={`shrink-0 tabular-nums ${t.amountMinor < 0 ? "font-medium text-gain-700 dark:text-gain-400" : ""}`}
               >
                 {t.amountMinor < 0 ? "+" : ""}
                 {formatMinor(-t.amountMinor, t.currency)}

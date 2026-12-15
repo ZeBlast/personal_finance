@@ -182,7 +182,7 @@ function CredentialsForm({
     >
       <p className="text-sm">
         {saved ? (
-          <span className="font-medium text-green-700 dark:text-green-400">
+          <span className="font-medium text-gain-700 dark:text-gain-400">
             Plaid {environment} credentials are saved.
           </span>
         ) : (
@@ -222,7 +222,7 @@ function CredentialsForm({
         <button
           type="submit"
           disabled={busy || clientId.trim() === "" || secret.trim() === ""}
-          className="rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+          className="rounded-md bg-brand-600 px-3 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-60"
         >
           {saved ? "Replace credentials" : "Save credentials"}
         </button>
@@ -244,7 +244,7 @@ function CredentialsForm({
 /** How to get Plaid keys, step by step, for someone who has never heard of Plaid. */
 function PlaidGuide() {
   return (
-    <div className="space-y-2 rounded-lg border border-blue-200 bg-blue-50/60 p-4 text-sm dark:border-blue-900 dark:bg-blue-950/30">
+    <div className="space-y-2 rounded-lg border border-brand-200 bg-brand-50/60 p-4 text-sm dark:border-brand-900 dark:bg-brand-950/30">
       <p className="font-medium">To connect your real banks</p>
       <p className="text-slate-600 dark:text-slate-300">
         This app connects to banks through Plaid, the service behind many finance apps. Plaid needs
@@ -264,7 +264,7 @@ function PlaidGuide() {
                 void openUrl("https://dashboard.plaid.com/signup");
               }
             }}
-            className="text-blue-700 underline dark:text-blue-300"
+            className="text-brand-700 underline dark:text-brand-300"
           >
             dashboard.plaid.com
           </a>
@@ -470,7 +470,7 @@ export function SettingsPage() {
             onClick={() => {
               openUrl(tabUrl).catch(() => setError("Could not open your default browser."));
             }}
-            className="mt-2 rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700"
+            className="mt-2 rounded-md bg-brand-600 px-3 py-2 text-sm font-medium text-white hover:bg-brand-700"
           >
             Open in browser
           </button>

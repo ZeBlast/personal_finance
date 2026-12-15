@@ -47,7 +47,7 @@ function Shell({ status }: { status: BackendStatus }) {
   useThemeSetting();
 
   return (
-    <div className="relative flex h-screen overflow-hidden bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">
+    <div className="relative flex h-screen overflow-hidden bg-surface text-ink">
       {/* For keyboard users: straight past the sidebar to the page. A button-like link, because the
           app's addresses live after the # and a plain #main link would change the page. */}
       <a
@@ -56,7 +56,7 @@ function Shell({ status }: { status: BackendStatus }) {
           e.preventDefault();
           document.getElementById("main")?.focus();
         }}
-        className="sr-only z-50 rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white focus:not-sr-only focus:absolute focus:top-2 focus:left-2"
+        className="sr-only z-50 rounded-md bg-brand-600 px-3 py-2 text-sm font-medium text-white focus:not-sr-only focus:absolute focus:top-2 focus:left-2"
       >
         Skip to content
       </a>

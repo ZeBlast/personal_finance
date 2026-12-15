@@ -128,7 +128,7 @@ export function ConnectButton({
         disabled={busy}
         className={`rounded-md px-3 py-2 text-sm font-medium disabled:opacity-60 ${
           primary
-            ? "bg-blue-600 text-white hover:bg-blue-700"
+            ? "bg-brand-600 text-white hover:bg-brand-700"
             : "border border-slate-300 hover:bg-slate-100 dark:border-slate-600 dark:hover:bg-slate-700"
         }`}
       >

@@ -187,7 +187,7 @@ export function ScenarioDialog({
                 </span>
                 <button
                   type="button"
-                  className="shrink-0 text-xs text-blue-600 hover:underline dark:text-blue-400"
+                  className="shrink-0 text-xs text-brand-600 hover:underline dark:text-brand-400"
                   onClick={() =>
                     setDraft({ ...draft, adjustments: draft.adjustments.filter((_, j) => j !== i) })
                   }

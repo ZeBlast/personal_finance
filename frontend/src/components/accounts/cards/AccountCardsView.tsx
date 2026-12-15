@@ -526,7 +526,7 @@ function DropBar({ side, gap }: { side: "before" | "after"; gap: string }) {
   return (
     <span
       aria-hidden="true"
-      className="pointer-events-none absolute inset-y-0 z-10 w-1 rounded bg-blue-500"
+      className="pointer-events-none absolute inset-y-0 z-10 w-1 rounded bg-brand-500"
       style={side === "before" ? { left: at } : { right: at }}
     />
   );
@@ -553,7 +553,7 @@ function RowSlot({
       <div
         className={`flex h-full w-full items-center justify-center rounded-md border-2 border-dashed text-xs ${
           targeted
-            ? "border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300"
+            ? "border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-300"
             : "border-slate-300 text-slate-400 dark:border-slate-600"
         }`}
       >
@@ -777,11 +777,11 @@ function Status({ account: a }: { account: Account }) {
       }
       className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-xs ${
         ok
-          ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
+          ? "bg-gain-50 text-gain-700 dark:bg-gain-950 dark:text-gain-300"
           : "bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300"
       }`}
     >
-      <span className={`h-1.5 w-1.5 rounded-full ${ok ? "bg-emerald-500" : "bg-amber-500"}`} />
+      <span className={`h-1.5 w-1.5 rounded-full ${ok ? "bg-gain-500" : "bg-amber-500"}`} />
       {label}
     </span>
   );
@@ -830,7 +830,7 @@ function AccountCard({
   const interest = useApi<AccountInterest>(
     hasInterest && flipped ? `/accounts/${a.id}/interest` : null,
   );
-  const color = a.color ?? "#94a3b8";
+  const color = a.color ?? "#92a2a4";
   const payment = a.type === "credit" || a.type === "depository";
   const credit = a.type === "credit";
   const limit = credit ? a.creditLimitMinor : null;
@@ -871,7 +871,7 @@ function AccountCard({
             setFlipped((f) => !f);
           }
         }}
-        className="relative h-44 w-full cursor-pointer rounded-md shadow-sm transition-[transform,box-shadow] duration-500 outline-none hover:shadow-md focus-visible:ring-2 focus-visible:ring-blue-500"
+        className="relative h-44 w-full cursor-pointer rounded-md shadow-sm transition-[transform,box-shadow] duration-500 outline-none hover:shadow-md focus-visible:ring-2 focus-visible:ring-brand-500"
         style={{ transformStyle: "preserve-3d", transform: `rotateY(${flipped ? 180 : 0}deg)` }}
       >
         {/* Front. */}
@@ -945,7 +945,7 @@ function AccountCard({
                   }
                 >
                   <div
-                    className={`h-full rounded-full ${used !== null && used > 0.5 ? "bg-amber-500" : "bg-emerald-500"}`}
+                    className={`h-full rounded-full ${used !== null && used > 0.5 ? "bg-amber-500" : "bg-gain-500"}`}
                     style={{ width: `${(used ?? 0) * 100}%` }}
                   />
                 </div>
@@ -1047,7 +1047,7 @@ function AccountCard({
                       onMore(true);
                     }}
                     onKeyDown={(e) => e.stopPropagation()}
-                    className="rounded text-blue-600 hover:underline dark:text-blue-400"
+                    className="rounded text-brand-600 hover:underline dark:text-brand-400"
                   >
                     {interest.data &&
                     interest.data.apyBps !== null &&
@@ -1074,7 +1074,7 @@ function AccountCard({
                         ? "text-amber-700 dark:text-amber-400"
                         : a.lastReconciled
                           ? ""
-                          : "text-blue-600 dark:text-blue-400"
+                          : "text-brand-600 dark:text-brand-400"
                     }`}
                   >
                     {a.lastReconciled

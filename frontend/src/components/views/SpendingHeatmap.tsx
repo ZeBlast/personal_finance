@@ -7,10 +7,10 @@ import { heatmapWeeks, weekdayAverages, type HeatDay } from "../../lib/views";
 
 const LEVELS = [
   "bg-slate-100 dark:bg-slate-800",
-  "bg-blue-200 dark:bg-blue-950",
-  "bg-blue-400 dark:bg-blue-800",
-  "bg-blue-600 dark:bg-blue-500",
-  "bg-blue-900 dark:bg-blue-300",
+  "bg-brand-200 dark:bg-brand-950",
+  "bg-brand-400 dark:bg-brand-800",
+  "bg-brand-600 dark:bg-brand-500",
+  "bg-brand-900 dark:bg-brand-300",
 ];
 
 /** The daily summary a heatmap of so many weeks, ending on `end`, is drawn from. */
@@ -157,7 +157,7 @@ export function SpendingHeatmap({
                 </span>
                 <span className="h-2 flex-1 overflow-hidden rounded-sm bg-slate-100 dark:bg-slate-800">
                   <span
-                    className="pf-grow-x block h-full rounded-sm bg-blue-600 transition-[width] duration-500 dark:bg-blue-400"
+                    className="pf-grow-x block h-full rounded-sm bg-brand-600 transition-[width] duration-500 dark:bg-brand-400"
                     style={{ width: `${(a.averageMinor / topAverage) * 100}%` }}
                   />
                 </span>

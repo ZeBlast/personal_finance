@@ -93,7 +93,7 @@ export function RhythmGrid({
                     cx={cx}
                     cy={cy}
                     r={r}
-                    fill={c.count === 0 ? "#cbd5e1" : `hsl(215 75% ${shade}%)`}
+                    fill={c.count === 0 ? "#c8d2d3" : `hsl(176 55% ${shade}%)`}
                   />
                   <title>
                     {`${day} ${h}:00 — ${c.count} ${c.count === 1 ? "purchase" : "purchases"}${c.count ? `, ${money(Math.round(avg))} on average` : ""}`}

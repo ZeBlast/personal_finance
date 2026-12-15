@@ -190,7 +190,7 @@ export function ReconcileDialog({ account, onClose }: { account: Account; onClos
                 <>
                   <dt className="font-medium">Difference</dt>
                   <dd
-                    className={`text-right font-semibold tabular-nums ${data.differenceMinor === 0 ? "text-green-700 dark:text-green-400" : "text-red-600"}`}
+                    className={`text-right font-semibold tabular-nums ${data.differenceMinor === 0 ? "text-gain-700 dark:text-gain-400" : "text-loss-600"}`}
                   >
                     {money(data.differenceMinor)}
                   </dd>
@@ -201,7 +201,7 @@ export function ReconcileDialog({ account, onClose }: { account: Account; onClos
               role="status"
               className={
                 data.differenceMinor === 0
-                  ? "text-green-800 dark:text-green-300"
+                  ? "text-gain-800 dark:text-gain-300"
                   : "text-slate-700 dark:text-slate-200"
               }
             >
@@ -287,7 +287,7 @@ export function ReconcileDialog({ account, onClose }: { account: Account; onClos
                       <span
                         className={
                           r.status === "matched"
-                            ? "text-green-700 dark:text-green-400"
+                            ? "text-gain-700 dark:text-gain-400"
                             : "text-amber-700 dark:text-amber-400"
                         }
                       >
