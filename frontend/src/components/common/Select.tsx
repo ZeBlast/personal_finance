@@ -192,7 +192,9 @@ export function Select({
     setActive(index >= 0 ? index : shownOptions.findIndex((o) => !o.disabled));
     if (withSearch) search.current?.focus();
     else list.current?.focus();
-    // Only when it opens.
+    // Only when it opens: typing in the search or a new value must not move the focus or the
+    // highlighted option back.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   useEffect(() => {
@@ -224,6 +226,8 @@ export function Select({
   // A new search starts at its first match.
   useEffect(() => {
     if (open) setActive(shownOptions.findIndex((o) => !o.disabled));
+    // Only when the search text changes: on opening, the effect above highlights the current value.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query]);
 
   const move = (from: number, step: number): number => {

@@ -396,7 +396,7 @@ export function createManualTransaction(
     return created.id;
   });
   // It may be one side of a transfer between the user's own accounts (a cash withdrawal, say).
-  detectInternalTransfers(db, now);
+  detectInternalTransfers(db, now, { ids: [id] });
   return getTransaction(db, id);
 }
 
@@ -559,8 +559,9 @@ function updateAnyTransactionInTransaction(
     }
     for (const accountId of touched) recomputeManualBalance(tx, accountId, now);
   });
-  // A new date, amount, or account may pair it with a transaction on another account.
-  detectInternalTransfers(db, now);
+  // A new date, amount, or account may pair it with a transaction on another account (and what
+  // it was matched with at its earlier amount is free again).
+  detectInternalTransfers(db, now, { ids: [id], amounts: [row.amountMinor] });
 
   // The remaining fields (category, people, notes, transfer) are saved the usual way.
   const rest: TransactionPatch = {
@@ -600,5 +601,6 @@ export function deleteManualTransaction(
       .run();
     recomputeManualBalance(tx, row.accountId, now);
   });
-  detectInternalTransfers(db, now);
+  // What it was matched with is free again; other links to it are found by detection itself.
+  detectInternalTransfers(db, now, { amounts: [row.amountMinor] });
 }

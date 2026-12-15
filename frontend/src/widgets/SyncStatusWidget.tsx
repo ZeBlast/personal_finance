@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { buttonClass } from "../components/common/styles";
 import { api, errorMessage } from "../api/client";
 import { useApi } from "../hooks/useApi";
 import { announceSyncFinished } from "../lib/syncEvents";
@@ -70,7 +71,7 @@ export default defineWidget({
             type="button"
             disabled={busy || data?.syncing}
             onClick={() => void syncNow()}
-            className="rounded-md border border-slate-300 px-3 py-2 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-600 dark:hover:bg-slate-700"
+            className={buttonClass}
           >
             {busy || data?.syncing ? "Syncing..." : "Sync now"}
           </button>

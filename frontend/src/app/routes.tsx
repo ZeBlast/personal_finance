@@ -62,6 +62,11 @@ export interface AppRoute {
   path: string;
   label: string;
   Page: ComponentType;
+  /**
+   * In an area with many sections, the name of the group this one belongs to. Sections of one
+   * group sit together in the tabs under that name, so the row reads as a few groups, not ten tabs.
+   */
+  group?: string;
 }
 
 /**
@@ -99,16 +104,24 @@ export const areas: AppArea[] = [
     path: "/planning",
     label: "Planning",
     sections: [
-      { path: "/planning", label: "Cash forecast", Page: PlanningPage },
-      { path: "/planning/month", label: "Month plan", Page: MonthPlanPage },
-      { path: "/planning/year", label: "Year ahead", Page: YearAheadPage },
-      { path: "/planning/bills", label: "Card bills", Page: CardBillsPage },
-      { path: "/planning/paychecks", label: "Paychecks", Page: PaychecksPage },
-      { path: "/planning/subscriptions", label: "Subscriptions", Page: SubscriptionsPage },
-      { path: "/planning/budgets", label: "Spending caps", Page: BudgetsPage },
-      { path: "/planning/goals", label: "Goals", Page: GoalsPage },
-      { path: "/planning/debt", label: "Debt payoff", Page: DebtPage },
-      { path: "/planning/outlook", label: "Long-range", Page: OutlookPage },
+      // What this month looks like and the limits set for it.
+      { path: "/planning", label: "Cash forecast", Page: PlanningPage, group: "This month" },
+      { path: "/planning/month", label: "Month plan", Page: MonthPlanPage, group: "This month" },
+      { path: "/planning/budgets", label: "Spending caps", Page: BudgetsPage, group: "This month" },
+      // Money that comes and goes on a schedule.
+      { path: "/planning/paychecks", label: "Paychecks", Page: PaychecksPage, group: "Regular" },
+      { path: "/planning/bills", label: "Card bills", Page: CardBillsPage, group: "Regular" },
+      {
+        path: "/planning/subscriptions",
+        label: "Subscriptions",
+        Page: SubscriptionsPage,
+        group: "Regular",
+      },
+      // Further out: saving up, paying down, and the years ahead.
+      { path: "/planning/goals", label: "Goals", Page: GoalsPage, group: "Long term" },
+      { path: "/planning/debt", label: "Debt payoff", Page: DebtPage, group: "Long term" },
+      { path: "/planning/year", label: "Year ahead", Page: YearAheadPage, group: "Long term" },
+      { path: "/planning/outlook", label: "Long-range", Page: OutlookPage, group: "Long term" },
     ],
   },
   {
@@ -123,15 +136,23 @@ export const areas: AppArea[] = [
     path: "/reports",
     label: "Reports",
     sections: [
-      { path: "/reports", label: "Monthly summary", Page: ReportsPage },
-      { path: "/reports/year", label: "Year in review", Page: YearPage },
-      { path: "/reports/statements", label: "Card statements", Page: CardStatementsPage },
-      { path: "/reports/cash-flow", label: "Cash flow", Page: CashFlowPage },
-      { path: "/reports/spending", label: "Spending", Page: InsightsPage },
-      { path: "/reports/patterns", label: "Patterns", Page: PatternsPage },
-      { path: "/reports/places", label: "Places & rhythm", Page: PlacesPage },
-      { path: "/reports/net-worth", label: "Net worth", Page: AnalyticsPage },
-      { path: "/reports/network", label: "Network", Page: NetworkPage },
+      // A period summed up.
+      { path: "/reports", label: "Monthly summary", Page: ReportsPage, group: "Summaries" },
+      { path: "/reports/year", label: "Year in review", Page: YearPage, group: "Summaries" },
+      {
+        path: "/reports/statements",
+        label: "Card statements",
+        Page: CardStatementsPage,
+        group: "Summaries",
+      },
+      // Where the spending goes, and when and where it happens.
+      { path: "/reports/spending", label: "Spending", Page: InsightsPage, group: "Spending" },
+      { path: "/reports/patterns", label: "Patterns", Page: PatternsPage, group: "Spending" },
+      { path: "/reports/places", label: "Places & rhythm", Page: PlacesPage, group: "Spending" },
+      // How money moves between income, accounts and what is owned.
+      { path: "/reports/cash-flow", label: "Cash flow", Page: CashFlowPage, group: "Money" },
+      { path: "/reports/net-worth", label: "Net worth", Page: AnalyticsPage, group: "Money" },
+      { path: "/reports/network", label: "Network", Page: NetworkPage, group: "Money" },
     ],
   },
   {

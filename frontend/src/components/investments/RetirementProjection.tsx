@@ -221,14 +221,15 @@ function HistoryRange({
   const [goal, setGoal] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const history = outlook.data?.years.map((y) => y.rate) ?? [];
+  // Each load gives a new array: its values (as text) decide when to work the range out again.
+  const historyKey = JSON.stringify(outlook.data?.years.map((y) => y.rate) ?? []);
+  const history = useMemo(() => JSON.parse(historyKey) as number[], [historyKey]);
   const range = useMemo(
     () =>
       history.length >= 5
         ? simulateRange({ balanceMinor, yearlyContributionMinor: yearlyMinor, years, history })
         : null,
-    // The history is a new array on each load: its values (as text) decide when to work it out again.
-    [JSON.stringify(history), balanceMinor, yearlyMinor, years],
+    [history, balanceMinor, yearlyMinor, years],
   );
   const goalMinor = parseMoneyToMinor(goal, "USD");
 

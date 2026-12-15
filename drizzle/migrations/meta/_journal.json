@@ -435,6 +435,13 @@
       "when": 1797224486544,
       "tag": "0061_card_payment_plan",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "6",
+      "when": 1797309417780,
+      "tag": "0062_amount_and_mirror_indexes",
+      "breakpoints": true
     }
   ]
 }

@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { LineChart } from "../components/charts/LineChart";
 import { Loading } from "../components/common/Loading";
 import { useApi } from "../hooks/useApi";
-import { formatMinor } from "../lib/money";
+import { formatAxisMoney, formatMinor } from "../lib/money";
 import { defaultSaving, projectOutlook } from "../lib/outlook";
 import { today } from "../lib/period";
 import { formatDay } from "../lib/time";
@@ -79,7 +79,7 @@ export function OutlookPage() {
   }
 
   return (
-    <section className="max-w-5xl space-y-4">
+    <section className="max-w-6xl space-y-4">
       <div>
         <h1 className="text-2xl font-semibold">Long-range outlook</h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
@@ -158,6 +158,10 @@ export function OutlookPage() {
             drawToWidth
             maxHeight={320}
             format={money}
+            // Short axis labels ($500k, $1M): full amounts to the cent do not fit beside the chart.
+            formatAxis={formatAxisMoney}
+            // A projection, one point a year: dots on every point of three lines only add noise.
+            dots={false}
             series={[
               {
                 key: "high",

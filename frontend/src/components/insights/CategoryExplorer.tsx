@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { useApi } from "../../hooks/useApi";
@@ -54,7 +55,7 @@ const DEFAULTS: Options = {
   chart: "stacked",
   cumulative: false,
   income: false,
-  average: true,
+  average: false,
   compare: false,
   pending: true,
   accounts: [],
@@ -193,9 +194,10 @@ function Picker({
         aria-expanded={open}
         aria-label={label}
         onClick={() => setOpen((o) => !o)}
-        className={`${field} max-w-xs truncate text-left`}
+        className={`${field} inline-flex max-w-xs items-center gap-2 text-left`}
       >
-        {summary} ▾
+        <span className="truncate">{summary}</span>
+        <ChevronDown aria-hidden="true" className="h-3.5 w-3.5 shrink-0 opacity-70" />
       </button>
       {open && (
         <div className="absolute z-20 mt-1 max-h-80 w-72 overflow-auto rounded-md border border-slate-200 bg-white p-2 text-sm shadow-lg dark:border-slate-700 dark:bg-slate-900">
@@ -659,19 +661,28 @@ export function CategoryExplorer() {
               visible.map((s, si) => {
                 const { lower, upper } = layers.series[si]!;
                 if (o.chart === "stacked") {
-                  return s.shown.map((v, i) =>
-                    v === null || v === 0 ? null : (
+                  // Columns no wider than 64px, centred in their slot, so a few months are not
+                  // drawn as heavy blocks; a 2px gap of background between segments keeps
+                  // neighbouring colours apart.
+                  const width = Math.min(slot * 0.7, 64);
+                  return s.shown.map((v, i) => {
+                    if (v === null || v === 0) return null;
+                    const top = Math.min(y(upper[i]!), y(lower[i]!));
+                    const full = Math.abs(y(lower[i]!) - y(upper[i]!));
+                    const gap = full > 4 ? 2 : 0;
+                    return (
                       <rect
                         key={`${s.key}-${i}`}
-                        x={xBar(i) + slot * 0.15}
-                        width={slot * 0.7}
-                        y={Math.min(y(upper[i]!), y(lower[i]!))}
-                        height={Math.abs(y(lower[i]!) - y(upper[i]!))}
+                        x={xBar(i) + (slot - width) / 2}
+                        width={width}
+                        y={top + gap / 2}
+                        height={full - gap}
+                        rx={2}
                         fill={s.color}
                         opacity={hover === null || hover === i ? 0.9 : 0.55}
                       />
-                    ),
-                  );
+                    );
+                  });
                 }
                 const top = upper.map((v, i) => `${x(i)},${y(v)}`).join(" ");
                 const bottom = lower

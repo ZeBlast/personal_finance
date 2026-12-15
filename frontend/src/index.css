@@ -732,3 +732,25 @@ details[open] > :not(summary) {
     display: none;
   }
 }
+
+/* One look for every checkbox and radio button, whichever page it is on. */
+input[type="checkbox"],
+input[type="radio"] {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+  accent-color: #2563eb;
+}
+
+/* A suggestion in an empty box must not pass for a value that was typed and saved. */
+input::placeholder,
+textarea::placeholder {
+  color: rgb(100 116 139 / 0.75);
+  font-style: italic;
+}
+@media (prefers-color-scheme: dark) {
+  input::placeholder,
+  textarea::placeholder {
+    color: rgb(148 163 184 / 0.55);
+  }
+}

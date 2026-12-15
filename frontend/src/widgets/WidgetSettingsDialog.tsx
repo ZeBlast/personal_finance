@@ -1,4 +1,5 @@
 import { useId, useState, type FormEvent } from "react";
+import { buttonClass, primaryClass } from "../components/common/styles";
 import { Modal } from "../components/common/Modal";
 import { categoryOptions, useCategories } from "../hooks/useCategories";
 import { useApi } from "../hooks/useApi";
@@ -299,17 +300,10 @@ export function WidgetSettingsDialog({
           />
         ))}
         <div className="flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={onCancel}
-            className="rounded-md border border-slate-300 px-3 py-2 text-sm dark:border-slate-600"
-          >
+          <button type="button" onClick={onCancel} className={buttonClass}>
             Cancel
           </button>
-          <button
-            type="submit"
-            className="rounded-md bg-brand-600 px-3 py-2 text-sm font-medium text-white hover:bg-brand-700"
-          >
+          <button type="submit" className={primaryClass}>
             Apply
           </button>
         </div>

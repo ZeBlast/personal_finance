@@ -1,4 +1,5 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { buttonClass, primaryClass } from "../components/common/styles";
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api, browserTabUrl, errorMessage, insideTauri } from "../api/client";
@@ -222,7 +223,7 @@ function CredentialsForm({
         <button
           type="submit"
           disabled={busy || clientId.trim() === "" || secret.trim() === ""}
-          className="rounded-md bg-brand-600 px-3 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-60"
+          className={primaryClass}
         >
           {saved ? "Replace credentials" : "Save credentials"}
         </button>
@@ -231,7 +232,7 @@ function CredentialsForm({
             type="button"
             onClick={() => void remove()}
             disabled={busy}
-            className="rounded-md border border-slate-300 px-3 py-2 text-sm dark:border-slate-600"
+            className={buttonClass}
           >
             Remove
           </button>

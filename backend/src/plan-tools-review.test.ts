@@ -1,10 +1,10 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { monthPlan } from "./services/month-plan.service.js";
 import { outlookInputs } from "./services/outlook.service.js";
 import { seriesDatesIn } from "./services/plan-dates.js";
 import { yearAhead } from "./services/year-ahead.service.js";
 import { makeTestApp } from "./test-helpers.js";
-import { addMonths, localToday } from "./utils/dates.js";
+import { addMonths } from "./utils/dates.js";
 
 /** Cases found in the whole-branch review of the planning tools. */
 
@@ -26,8 +26,18 @@ describe("twice-a-month pay", () => {
   });
 });
 
-// Recurring series are found from recent history, so these run on the real clock.
-const now = localToday();
+// Recurring series are found from recent history, and some services read the clock themselves, so
+// the clock is fixed here. On the real clock these failed late in a month: the newest bill in the
+// history below (the 7th of last month) was then more than about 45 days old and read as stopped.
+const now = "2026-11-12";
+beforeAll(() => {
+  // Only Date: real timers keep the HTTP requests to the test app working.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(`${now}T12:00:00Z`));
+});
+afterAll(() => {
+  vi.useRealTimers();
+});
 const thisMonth = now.slice(0, 7);
 const nextMonth = addMonths(thisMonth, 1);
 

@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { CapMeter, CapStatusLabel } from "../components/charts/CapMeter";
+import { CapMeter, CapMeterKey, CapStatusLabel } from "../components/charts/CapMeter";
 import { useApi } from "../hooks/useApi";
 import { capDetail, capReading, daysLeftIn, sortCaps } from "../lib/caps";
 import { formatMinor } from "../lib/money";
@@ -67,6 +67,7 @@ export default defineWidget({
                     expectedMinor={b.expectedMinor}
                     projectedMinor={b.projectedMinor}
                     color={b.categoryColor}
+                    status={b.status}
                     label={`${b.categoryName} cap`}
                     description={capReading(b, daysLeft, money)}
                   />
@@ -77,6 +78,7 @@ export default defineWidget({
                 </li>
               ))}
             </ul>
+            {data.budgets.some((b) => b.expectedMinor !== null) && <CapMeterKey />}
           </div>
         )}
         <Link to="/planning/budgets" className="mt-3 inline-block text-xs text-brand-600 underline">

@@ -100,7 +100,7 @@ export function ReviewPage() {
   const items = queue.data?.items ?? [];
   return (
     <div className="flex items-start gap-4">
-      <section className="max-w-5xl min-w-0 flex-1 space-y-6">
+      <section className="max-w-6xl min-w-0 flex-1 space-y-6">
         <div>
           <h1 className="text-2xl font-semibold">Review</h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">

@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
 import { api, errorMessage } from "../../api/client";
 import { useApi } from "../../hooks/useApi";
 import { formatMinor } from "../../lib/money";
@@ -129,10 +129,12 @@ export function CardPricesPanel({
     `/accounts/${accountId}/collection/prices/cost?limit=${TEST_SIZE}`,
   );
   const fullCost = useApi<RunCost>(`/accounts/${accountId}/collection/prices/cost`);
-  const reloadCosts = () => {
-    testCost.reload();
-    fullCost.reload();
-  };
+  const reloadTestCost = testCost.reload;
+  const reloadFullCost = fullCost.reload;
+  const reloadCosts = useCallback(() => {
+    reloadTestCost();
+    reloadFullCost();
+  }, [reloadTestCost, reloadFullCost]);
 
   // Picks up a run already going (the window was closed and opened again).
   useEffect(() => {
@@ -156,7 +158,7 @@ export function CardPricesPanel({
         .catch(() => undefined);
     }, 2000);
     return () => window.clearInterval(timer);
-  }, [running, accountId, onUpdated]);
+  }, [running, accountId, onUpdated, reloadCosts]);
 
   const left = fullCost.data;
   const costLabel = (c: RunCost | null) =>

@@ -1,8 +1,9 @@
-import { eq, inArray, sql } from "drizzle-orm";
+import { eq, inArray, sql, type SQL } from "drizzle-orm";
 import { transactions } from "../../../drizzle/schema.js";
 import type { AppDb } from "../db/client.js";
 import { AppError, notFound } from "../utils/errors.js";
 import { STORE_CREDIT_SUBTYPE } from "./account-scope.js";
+import { amountKey, byAmount, type Within } from "./amount-groups.js";
 import { isInstalmentPurchase, resetInstalments } from "./instalment.service.js";
 import { detectMirrors, resetMirrors } from "./paypal-mirror.service.js";
 import { detectRefunds, resetRefunds } from "./refund.service.js";
@@ -64,10 +65,12 @@ export function matchCardPayments(
   const used = new Set<number>();
   const pairs: Array<[number, number]> = [];
   const ordered = [...payments].sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
+  // Only the same amount can match, so each payment looks at just those (not at every row).
+  const fundingByAmount = byAmount(funding, (c) => c.amount);
   for (const pay of ordered) {
     let best: Candidate | null = null;
     let bestScore = Infinity;
-    for (const out of funding) {
+    for (const out of fundingByAmount.get(amountKey(pay.currency, -pay.amount)) ?? []) {
       if (used.has(out.id) || out.accountId === pay.accountId) continue;
       if (out.currency !== pay.currency || out.amount !== -pay.amount) continue;
       const gap = Math.abs(dayNumber(out.date) - dayNumber(pay.date));
@@ -119,7 +122,11 @@ export function matchTransfers(candidates: Candidate[]): Array<[number, number]>
   const outgoing = eligible
     .filter((c) => c.amount > 0)
     .sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
-  const incoming = eligible.filter((c) => c.amount < 0);
+  // Only the same amount can match, so each outgoing row looks at just those (not at every row).
+  const incoming = byAmount(
+    eligible.filter((c) => c.amount < 0),
+    (c) => -c.amount,
+  );
   const used = new Set<number>();
   const pairs: Array<[number, number]> = [];
 
@@ -128,7 +135,7 @@ export function matchTransfers(candidates: Candidate[]): Array<[number, number]>
       if (used.has(out.id)) continue;
       let best: Candidate | null = null;
       let bestGap = Infinity;
-      for (const inn of incoming) {
+      for (const inn of incoming.get(amountKey(out.currency, out.amount)) ?? []) {
         if (used.has(inn.id) || inn.accountId === out.accountId) continue;
         if (inn.currency !== out.currency || -inn.amount !== out.amount) continue;
         const gap = Math.abs(dayNumber(inn.date) - dayNumber(out.date));
@@ -153,17 +160,82 @@ export function matchTransfers(candidates: Candidate[]): Array<[number, number]>
 }
 
 /**
- * Finds transfers between the user's own accounts and flags both sides. Safe to run any time and as
- * often as wanted. Returns how many pairs are currently matched.
+ * The transactions one change touched, so detection can look at those alone instead of at
+ * everything: the ones that still exist by id, and the amounts of ones that were removed or had
+ * another amount before.
+ *
+ * This gives the same result as looking at everything, because every match detection makes
+ * (a transfer, a copy of a purchase, a refund) is between two transactions of the same amount:
+ * a change to one transaction can only alter matches among transactions of its amount.
  */
-export function detectInternalTransfers(db: AppDb, now: string = new Date().toISOString()): number {
+export interface DetectionScope {
+  ids?: ReadonlyArray<number | null | undefined>;
+  amounts?: ReadonlyArray<number | null | undefined>;
+}
+
+/** A change touching more amounts than this is looked at as a whole instead. */
+const MAX_SCOPE_AMOUNTS = 200;
+
+/** The scope was too narrow after all (see `detect`); everything is looked at instead. */
+class OutsideScope extends Error {}
+
+/** The amounts in a scope, each as money out and as money in. */
+function scopeAmounts(db: AppDb, scope: DetectionScope): number[] {
+  const ids = (scope.ids ?? []).filter((id): id is number => typeof id === "number");
+  const amounts = new Set<number>();
+  for (const a of scope.amounts ?? []) if (typeof a === "number") amounts.add(Math.abs(a));
+  if (ids.length > 0) {
+    const rows = db
+      .select({ amount: transactions.amountMinor })
+      .from(transactions)
+      .where(inArray(transactions.id, ids))
+      .all();
+    for (const r of rows) amounts.add(Math.abs(r.amount));
+  }
+  return [...amounts].flatMap((a) => (a === 0 ? [0] : [a, -a]));
+}
+
+/**
+ * Finds transfers between the user's own accounts and flags both sides. Safe to run any time and as
+ * often as wanted. Returns how many pairs were matched among what was looked at.
+ *
+ * With a `scope` (what one edit touched), only transactions of those amounts are worked out again,
+ * which is the same result for far less work. Without one, everything is: at launch, after a sync
+ * and after an import, which also puts right anything changed without detection running.
+ */
+export function detectInternalTransfers(
+  db: AppDb,
+  now: string = new Date().toISOString(),
+  scope?: DetectionScope,
+): number {
+  if (scope) {
+    const amounts = scopeAmounts(db, scope);
+    if (amounts.length <= MAX_SCOPE_AMOUNTS * 2) {
+      try {
+        return detect(db, now, amounts);
+      } catch (error) {
+        // Nothing was changed (the transaction was rolled back); look at everything instead.
+        if (!(error instanceof OutsideScope)) throw error;
+      }
+    }
+  }
+  return detect(db, now, null);
+}
+
+function detect(db: AppDb, now: string, amounts: number[] | null): number {
+  const list = (values: number[]): SQL =>
+    sql.join(
+      values.map((v) => sql`${v}`),
+      sql`, `,
+    );
+  const within: Within = (column) =>
+    amounts === null ? sql`` : sql` and ${column} in (${list(amounts)})`;
   return db.transaction((tx) => {
     // Start from a clean slate for what the app decided (matches, and flags from a category);
     // keep what the user and the system decided.
-    tx.update(transactions)
-      .set({ isTransfer: false, transferSource: null, transferPairId: null })
-      .where(inArray(transactions.transferSource, ["auto", "category"]))
-      .run();
+    tx.run(sql`update transactions
+      set is_transfer = 0, transfer_source = null, transfer_pair_id = null
+      where transfer_source in ('auto', 'category')${within(sql`amount_minor`)}`);
     // A link the user made whose other side is gone (removed by a sync, or its account deleted)
     // stays a transfer, just no longer linked, so it shows up as one-sided rather than pointing
     // at nothing.
@@ -173,11 +245,18 @@ export function detectInternalTransfers(db: AppDb, now: string = new Date().toIS
           where p.id = transactions.transfer_pair_id and p.transfer_pair_id = transactions.id)`);
     // Copies of one purchase on two accounts (PayPal and the card that paid) are found again
     // after transfers, from what is left.
-    resetMirrors(tx, now);
+    const restored = resetMirrors(tx, now, within);
     // Refunds linked by the app are worked out again at the end, once copies are known.
-    resetRefunds(tx);
+    restored.push(...resetRefunds(tx, within));
     // Repayments of a purchase that is gone go back to being ordinary transactions.
-    resetInstalments(tx, now);
+    restored.push(...resetInstalments(tx, now));
+    // A link undone above leaves a transaction that can be matched again, among transactions of
+    // its own amount. If that amount is not one being looked at, the scope was too narrow.
+    if (amounts !== null && restored.length > 0) {
+      const outside = tx.all<{ id: number }>(sql`select id from transactions
+        where id in (${list(restored)}) and amount_minor not in (${list(amounts)}) limit 1`);
+      if (outside.length > 0) throw new OutsideScope();
+    }
 
     const rows = tx.all<{
       id: number;
@@ -197,7 +276,7 @@ export function detectInternalTransfers(db: AppDb, now: string = new Date().toIS
       from transactions t join accounts a on a.id = t.account_id
       where t.transfer_source is null and t.amount_minor <> 0 and t.refund_of_id is null
         and not exists (select 1 from instalment_purchases ip where ip.transaction_id = t.id)
-        and coalesce(a.subtype, '') <> ${STORE_CREDIT_SUBTYPE}`);
+        and coalesce(a.subtype, '') <> ${STORE_CREDIT_SUBTYPE}${within(sql`t.amount_minor`)}`);
     const toCandidate = (r: (typeof rows)[number], useTransactionDate = false): Candidate => ({
       id: r.id,
       accountId: r.account_id,
@@ -240,8 +319,8 @@ export function detectInternalTransfers(db: AppDb, now: string = new Date().toIS
     }
     // What found no match, but sits in a category that moves the user's own money, is a transfer.
     syncCategoryTransfers(tx, now);
-    detectMirrors(tx, now);
-    detectRefunds(tx, now);
+    detectMirrors(tx, now, within);
+    detectRefunds(tx, now, within);
     return pairs.length;
   });
 }
@@ -350,5 +429,5 @@ export function setTransferFlag(
       .where(eq(transactions.id, id))
       .run();
   });
-  detectInternalTransfers(db, now);
+  detectInternalTransfers(db, now, { ids: [id, row.pairId] });
 }

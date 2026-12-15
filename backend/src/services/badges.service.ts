@@ -3,7 +3,7 @@ import { plaidItems } from "../../../drizzle/schema.js";
 import type { AppDb } from "../db/client.js";
 import { addDays, localToday } from "../utils/dates.js";
 import { renewalInbox } from "./renewal.service.js";
-import { duplicatePairs, reviewQueue, uncategorized } from "./review.service.js";
+import { duplicatePairs, reviewQueueCount, uncategorizedCount } from "./review.service.js";
 import { getSettings } from "./settings.service.js";
 
 /**
@@ -28,9 +28,11 @@ const RENEWAL_DAYS = 7;
 export function navBadges(db: AppDb, today = localToday()): Badges {
   const out: Badges = {};
 
-  const queue = reviewQueue(db, today).items.length;
-  const unfiled = uncategorized(db).total;
-  const duplicates = duplicatePairs(db, today).length;
+  // Counts only: the pages load the transactions themselves when they are opened.
+  const pairs = duplicatePairs(db, today);
+  const queue = reviewQueueCount(db, today, pairs);
+  const unfiled = uncategorizedCount(db);
+  const duplicates = pairs.length;
   const review = queue + unfiled + duplicates;
   if (review > 0) {
     const parts = [

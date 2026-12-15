@@ -618,6 +618,48 @@ export function ensureDiningSplit(db: AppDb): number | null {
 
 const TRANSFER_KINDS_DONE = "defaults_transfer_credit_refund_v1";
 
+const RECOLOR_DONE = "defaults_recolored_v1";
+
+/**
+ * Starting colours that could not be told apart in a chart, with what they become: `[name, the
+ * starting colour, the new colour]`. Subscriptions and Loan Payments were the very same violet,
+ * a shade from Shopping; Travel sat beside Transportation's blue, and Gifts & Donations beside
+ * Health & Fitness's red. The new ones were picked as the furthest from every other main
+ * category's colour that still reads on both the light and the dark background.
+ */
+export const RECOLORED: ReadonlyArray<readonly [string, string, string]> = [
+  ["Subscriptions", "#7c3aed", "#a78bfa"],
+  // A subcategory of Subscriptions: a lighter shade of its new colour.
+  ["Streaming", "#8b5cf6", "#c4b5fd"],
+  ["Loan Payments", "#7c3aed", "#f472b6"],
+  ["Travel", "#0ea5e9", "#14b8a6"],
+  ["Gifts & Donations", "#e11d48", "#4d7c0f"],
+];
+
+/**
+ * Gives the starting categories above their new colours, once. A category whose colour the user
+ * has changed is left alone (only one still wearing its starting colour is touched), as is one
+ * they renamed. Returns how many changed, or null when this has already run.
+ */
+export function ensureCategoryRecolor(db: AppDb): number | null {
+  if (db.select().from(appSettings).where(eq(appSettings.key, RECOLOR_DONE)).get()) return null;
+  const now = new Date().toISOString();
+  return db.transaction((tx) => {
+    let changed = 0;
+    for (const [name, from, to] of RECOLORED) {
+      changed += tx
+        .update(categories)
+        .set({ color: to, updatedAt: now })
+        .where(
+          sql`lower(${categories.name}) = ${name.toLowerCase()} and lower(${categories.color}) = ${from}`,
+        )
+        .run().changes;
+    }
+    tx.insert(appSettings).values({ key: RECOLOR_DONE, value: "true", updatedAt: now }).run();
+    return changed;
+  });
+}
+
 /**
  * Adds "Credit" and "Refund" under Transfers, once. Money in under Credit counts as taxable income;
  * money in under Refund lowers spending and never counts as income. A Transfers category is made if

@@ -110,7 +110,18 @@ const median = (values: number[]): number => {
   return sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
 };
 
-export function reviewQueue(db: AppDb, today: string = localToday()): ReviewQueue {
+/**
+ * Which recent transactions are worth a look, newest first, and why. `pairs` is the possible
+ * duplicates, for a caller that has already worked them out.
+ */
+function flagForReview(
+  db: AppDb,
+  today: string,
+  pairs: Array<[number, number]> = duplicatePairs(db, today),
+): {
+  flagged: Array<{ id: number; reasons: ReviewReason[] }>;
+  counts: Record<ReviewReason, number>;
+} {
   const environment = getSettings(db).plaidEnvironment;
   const since = addDays(today, -REVIEW_WINDOW_DAYS);
   const history = db.all<{
@@ -131,7 +142,7 @@ export function reviewQueue(db: AppDb, today: string = localToday()): ReviewQueu
       and (p.environment = ${environment} or acc.plaid_item_id is null)
     order by t.date, t.id`);
 
-  const duplicates = new Set(duplicatePairs(db, today).flat());
+  const duplicates = new Set(pairs.flat());
   const byMerchant = new Map<string, Array<{ date: string; amount: number; id: number }>>();
   for (const h of history) {
     byMerchant.set(h.merchant, [...(byMerchant.get(h.merchant) ?? []), h]);
@@ -167,11 +178,28 @@ export function reviewQueue(db: AppDb, today: string = localToday()): ReviewQueu
     flagged.push({ id: t.id, reasons });
   }
   flagged.reverse(); // newest first
+  return { flagged, counts };
+}
+
+export function reviewQueue(db: AppDb, today: string = localToday()): ReviewQueue {
+  const { flagged, counts } = flagForReview(db, today);
   return {
     items: flagged.map((f) => ({ transaction: getTransaction(db, f.id), reasons: f.reasons })),
     counts,
     windowDays: REVIEW_WINDOW_DAYS,
   };
+}
+
+/**
+ * How many transactions are in the review queue, without loading them (for the navigation's
+ * badges, which only show the number).
+ */
+export function reviewQueueCount(
+  db: AppDb,
+  today: string,
+  pairs?: Array<[number, number]>,
+): number {
+  return flagForReview(db, today, pairs).flagged.length;
 }
 
 /** Marks transactions as looked at (or not), taking them out of (or back into) the queue. */
@@ -201,6 +229,20 @@ export function isReviewed(db: AppDb, id: number): boolean {
   );
 }
 
+/** The transactions that still need a category (see `uncategorized`). */
+const fromUncategorized = (db: AppDb) => sql`from transactions t
+      join accounts acc on acc.id = t.account_id
+      left join plaid_items p on p.id = acc.plaid_item_id
+    where t.category_id is null and t.is_transfer = 0 and t.amount_minor <> 0
+      and acc.hidden = 0 and acc.type <> 'investment'
+      and (p.environment = ${getSettings(db).plaidEnvironment} or acc.plaid_item_id is null)
+      and not exists (select 1 from transaction_splits s where s.transaction_id = t.id)`;
+
+/** How many transactions still need a category, without loading them. */
+export function uncategorizedCount(db: AppDb): number {
+  return db.all<{ n: number }>(sql`select count(*) as n ${fromUncategorized(db)}`)[0]?.n ?? 0;
+}
+
 /** At most this many uncategorized transactions are listed at once (the newest). */
 export const UNCATEGORIZED_LIMIT = 300;
 
@@ -210,15 +252,8 @@ export const UNCATEGORIZED_LIMIT = 300;
  * no category. `total` counts them all; `items` holds the newest UNCATEGORIZED_LIMIT.
  */
 export function uncategorized(db: AppDb): { items: TransactionDto[]; total: number } {
-  const environment = getSettings(db).plaidEnvironment;
   const ids = db.all<{ id: number }>(sql`
-    select t.id from transactions t
-      join accounts acc on acc.id = t.account_id
-      left join plaid_items p on p.id = acc.plaid_item_id
-    where t.category_id is null and t.is_transfer = 0 and t.amount_minor <> 0
-      and acc.hidden = 0 and acc.type <> 'investment'
-      and (p.environment = ${environment} or acc.plaid_item_id is null)
-      and not exists (select 1 from transaction_splits s where s.transaction_id = t.id)
+    select t.id ${fromUncategorized(db)}
     order by coalesce(t.authorized_date, t.date) desc, t.id desc`);
   return {
     items: ids.slice(0, UNCATEGORIZED_LIMIT).map((r) => getTransaction(db, r.id)),

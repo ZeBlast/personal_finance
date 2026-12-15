@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
+import { primaryClass } from "./styles";
 import { Link } from "react-router-dom";
 
 interface Props {
@@ -66,7 +67,7 @@ export class PageErrorBoundary extends Component<Props, State> {
           <button
             type="button"
             onClick={() => this.setState({ error: null, copied: false })}
-            className="rounded-md bg-brand-600 px-3 py-2 text-sm font-medium text-white hover:bg-brand-700"
+            className={primaryClass}
           >
             Try again
           </button>

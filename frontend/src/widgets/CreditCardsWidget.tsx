@@ -46,7 +46,6 @@ export default defineWidget({
                     value={card.balanceMinor}
                     max={card.limitMinor}
                     label={`${card.name} utilization`}
-                    color={card.color}
                   />
                   <div className="flex justify-between text-xs text-slate-500">
                     <span>

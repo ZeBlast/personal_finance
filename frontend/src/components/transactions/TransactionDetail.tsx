@@ -1,4 +1,5 @@
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
+import { buttonClass, primaryClass } from "../common/styles";
 import { api, errorMessage } from "../../api/client";
 import { categoryOptions } from "../../hooks/useCategories";
 import { cashbackBadge, formatRate } from "../../lib/cashback";
@@ -446,19 +447,10 @@ export function TransactionDetail({
         )}
 
         <div className="flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={requestClose}
-            disabled={saving}
-            className="rounded-md border border-slate-300 px-3 py-2 text-sm dark:border-slate-600"
-          >
+          <button type="button" onClick={requestClose} disabled={saving} className={buttonClass}>
             Cancel
           </button>
-          <button
-            type="submit"
-            disabled={saving}
-            className="rounded-md bg-brand-600 px-3 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-60"
-          >
+          <button type="submit" disabled={saving} className={primaryClass}>
             {saving ? "Saving..." : "Save"}
           </button>
         </div>

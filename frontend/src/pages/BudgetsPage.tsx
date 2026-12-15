@@ -1,7 +1,12 @@
 import { useId, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { api, errorMessage } from "../api/client";
-import { CapHistoryChart, CapMeter, CapStatusLabel } from "../components/charts/CapMeter";
+import {
+  CapHistoryChart,
+  CapMeter,
+  CapMeterKey,
+  CapStatusLabel,
+} from "../components/charts/CapMeter";
 import { AnimatedNumber } from "../components/common/AnimatedNumber";
 import { ConfirmDialog, Modal } from "../components/common/Modal";
 import { categoryOptions, useCategories } from "../hooks/useCategories";
@@ -464,6 +469,7 @@ export function BudgetsPage() {
               description={`${money(data.totals.spentMinor)} of ${money(data.totals.budgetedMinor)} in caps.`}
             />
           )}
+          {data.budgets.length > 0 && daysLeft !== null && <CapMeterKey />}
 
           {/* Two columns of caps when the page has room. Those that need attention come first. */}
           <ul className="grid gap-3 @min-[56rem]:grid-cols-2">
@@ -496,6 +502,7 @@ export function BudgetsPage() {
                   expectedMinor={b.expectedMinor}
                   projectedMinor={b.projectedMinor}
                   color={b.categoryColor}
+                  status={b.status}
                   label={`${b.categoryName} cap`}
                   description={capReading(b, daysLeft, money)}
                 />

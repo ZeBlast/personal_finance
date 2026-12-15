@@ -250,7 +250,7 @@ export function InvestmentsPage() {
   const rows = activity.data?.rows ?? [];
 
   return (
-    <section className="max-w-5xl space-y-5">
+    <section className="max-w-6xl space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold">Investments</h1>

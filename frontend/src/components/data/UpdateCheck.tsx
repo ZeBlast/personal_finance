@@ -1,4 +1,5 @@
 import { relaunch } from "@tauri-apps/plugin-process";
+import { primaryClass } from "../common/styles";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { useState } from "react";
 import { insideTauri } from "../../api/client";
@@ -81,11 +82,7 @@ export function UpdateCheck({ version }: { version: string | null }) {
               {state.update.body}
             </p>
           )}
-          <button
-            type="button"
-            onClick={() => void install(state.update)}
-            className="rounded-md bg-brand-600 px-3 py-2 text-sm font-medium text-white hover:bg-brand-700"
-          >
+          <button type="button" onClick={() => void install(state.update)} className={primaryClass}>
             Install and restart
           </button>
         </div>

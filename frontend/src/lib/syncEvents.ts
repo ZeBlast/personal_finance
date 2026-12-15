@@ -6,7 +6,18 @@ import { useEffect, useState } from "react";
  */
 const EVENT = "pf-sync-finished";
 
+let generation = 0;
+
+/**
+ * Goes up each time the data changes. A request that started under an earlier number may hold the
+ * data as it was before the change (see `fetchShared`).
+ */
+export function dataGeneration(): number {
+  return generation;
+}
+
 export function announceSyncFinished(): void {
+  generation += 1;
   window.dispatchEvent(new Event(EVENT));
 }
 

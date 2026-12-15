@@ -1,4 +1,5 @@
 import { vi } from "vitest";
+import { clearApiCache } from "../hooks/useApi";
 
 /** A recorded request to the fake backend. */
 export interface FakeCall {
@@ -15,6 +16,8 @@ type Answer = unknown | ((call: FakeCall) => unknown);
  * is a 404, so a test notices a request it did not expect. Returns the requests made.
  */
 export function fakeBackend(routes: Record<string, Answer>): FakeCall[] {
+  // Each test starts with nothing loaded, whatever an earlier test in the file showed.
+  clearApiCache();
   const calls: FakeCall[] = [];
   vi.stubGlobal(
     "fetch",

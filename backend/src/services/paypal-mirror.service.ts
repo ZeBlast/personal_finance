@@ -3,6 +3,7 @@ import { transactions } from "../../../drizzle/schema.js";
 import type { AppDb } from "../db/client.js";
 import { AppError, notFound } from "../utils/errors.js";
 import { STORE_CREDIT_SUBTYPE } from "./account-scope.js";
+import { amountKey, byAmount, type Within } from "./amount-groups.js";
 import { getTransaction, type TransactionDto } from "./transaction.service.js";
 import { detectInternalTransfers } from "./transfer.service.js";
 
@@ -107,11 +108,13 @@ export function matchMirrors(
   const used = new Set<number>();
   const pairs: Array<{ copy: number; counts: number }> = [];
   const ordered = [...paypal].sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
+  // Only the same amount can match, so each purchase looks at just those (not at every row).
+  const othersByAmount = byAmount(others, (o) => o.amount);
   for (const p of ordered) {
     if (p.amount === 0) continue;
     let best: MirrorCandidate | null = null;
     let bestScore = Infinity;
-    for (const o of others) {
+    for (const o of othersByAmount.get(amountKey(p.currency, p.amount)) ?? []) {
       if (used.has(o.id) || o.accountId === p.accountId) continue;
       if (o.currency !== p.currency || o.amount !== p.amount) continue;
       const gap = dayNumber(o.date) - dayNumber(p.date);
@@ -176,11 +179,10 @@ function markCopy(
  * Clears what detection linked last time, and links the user made whose other side is gone, before
  * transfers are matched, so those rows are looked at afresh. Part of detectInternalTransfers.
  */
-export function resetMirrors(tx: Tx, now: string): void {
-  tx.update(transactions)
-    .set({ isTransfer: false, transferSource: null, mirrorOfId: null, mirrorSource: null })
-    .where(eq(transactions.mirrorSource, "auto"))
-    .run();
+export function resetMirrors(tx: Tx, now: string, within: Within = () => sql``): number[] {
+  tx.run(sql`update transactions
+    set is_transfer = 0, transfer_source = null, mirror_of_id = null, mirror_source = null
+    where mirror_source = 'auto'${within(sql`amount_minor`)}`);
   const dangling = tx
     .all<{ id: number }>(
       sql`select id from transactions
@@ -189,10 +191,11 @@ export function resetMirrors(tx: Tx, now: string): void {
     )
     .map((r) => r.id);
   restore(tx, dangling, now);
+  return dangling;
 }
 
 /** Links PayPal purchases with the charges that paid them (see matchMirrors). Part of detection. */
-export function detectMirrors(tx: Tx, now: string): number {
+export function detectMirrors(tx: Tx, now: string, within: Within = () => sql``): number {
   const rows = tx.all<{
     id: number;
     account_id: number;
@@ -211,7 +214,8 @@ export function detectMirrors(tx: Tx, now: string): number {
     where t.transfer_source is null and t.mirror_blocked = 0 and t.pending = 0
       and t.amount_minor <> 0 and t.created_for_transfer = 0
       and a.type in ('credit', 'depository') and coalesce(a.subtype, '') <> ${STORE_CREDIT_SUBTYPE}
-      and not exists (select 1 from transactions c where c.mirror_of_id = t.id)`);
+      and not exists (select 1 from transactions c where c.mirror_of_id = t.id)
+      ${within(sql`t.amount_minor`)}`);
   const toCandidate = (r: (typeof rows)[number]): MirrorCandidate => ({
     id: r.id,
     accountId: r.account_id,
@@ -308,15 +312,17 @@ export function linkMirror(
     a.is_paypal === b.is_paypal ? [null, null] : a.is_paypal === 1 ? [a, b] : [b, a];
   const [copy, counts] =
     paypal && other ? (readsPaypal(other) ? [other, paypal] : [paypal, other]) : [a, b];
+  // Copies either was linked with before count again, and may be matched with something else.
+  const unlinked = linkedCopies(db, [a.id, b.id]);
   db.transaction((tx) => {
-    restore(tx, linkedCopies(tx, [a.id, b.id]), now);
+    restore(tx, unlinked, now);
     markCopy(tx, copy.id, counts.id, "manual", now);
     tx.update(transactions)
       .set({ mirrorBlocked: false, updatedAt: now })
       .where(inArray(transactions.id, [a.id, b.id]))
       .run();
   });
-  detectInternalTransfers(db, now);
+  detectInternalTransfers(db, now, { ids: [a.id, b.id, ...unlinked] });
   return getTransaction(db, id);
 }
 
@@ -342,7 +348,7 @@ export function unlinkMirror(
       .where(inArray(transactions.id, [id, ...partners]))
       .run();
   });
-  detectInternalTransfers(db, now);
+  detectInternalTransfers(db, now, { ids: [id, ...copies, ...partners] });
   return getTransaction(db, id);
 }
 

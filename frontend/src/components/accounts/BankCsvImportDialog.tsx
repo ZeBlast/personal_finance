@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { api, errorMessage } from "../../api/client";
 import { formatMinor } from "../../lib/money";
 import { formatDay } from "../../lib/time";
@@ -47,11 +47,14 @@ export function BankCsvImportDialog({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const send = (dryRun: boolean) =>
-    api<ImportResult>(`/accounts/manual/${account.id}/import-csv`, {
-      method: "POST",
-      body: JSON.stringify({ csv, flip, keepBalance, dryRun }),
-    });
+  const send = useCallback(
+    (dryRun: boolean) =>
+      api<ImportResult>(`/accounts/manual/${account.id}/import-csv`, {
+        method: "POST",
+        body: JSON.stringify({ csv, flip, keepBalance, dryRun }),
+      }),
+    [account.id, csv, flip, keepBalance],
+  );
 
   useEffect(() => {
     if (csv === null) return;
@@ -67,7 +70,8 @@ export function BankCsvImportDialog({
     return () => {
       cancelled = true;
     };
-  }, [csv, flip, keepBalance]);
+    // `send` is new whenever the file or a choice changes, which is when to preview again.
+  }, [csv, send]);
 
   async function chooseFile(file: File | undefined): Promise<void> {
     if (!file) return;

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useMeasuredWidth } from "../../hooks/useMeasuredWidth";
+import { roundTicks } from "../charts/math";
 import { formatAxisMoney, formatMinor } from "../../lib/money";
 import { formatDay } from "../../lib/time";
 import { lowestOf, lowestTile, withExtraSpend } from "../../lib/views";
@@ -118,7 +119,11 @@ export function AnnotatedForecast({
     ...(tried ?? []).map((d) => d.balanceMinor),
     ...(other?.days ?? []).map((d) => d.balanceMinor),
   ];
-  const { top, bottom } = plotDomain(values);
+  // The range the data needs, widened to round numbers so the gridlines read 0 / 5k / 10k.
+  const domain = plotDomain(values);
+  const round = roundTicks(domain.bottom, domain.top);
+  const top = round.high;
+  const bottom = round.low;
   const span = top - bottom || 1;
   const plotWidth = Math.max(1, width - PAD.left - PAD.right);
   const x = (i: number) => PAD.left + (i / Math.max(1, days.length - 1)) * plotWidth;
@@ -138,16 +143,9 @@ export function AnnotatedForecast({
     under <= height - PAD.bottom - 4
       ? under
       : Math.max(12, y(Math.max(low.balanceMinor, scenarioAtLow ?? low.balanceMinor)) - 8);
-  // Top and the floor (zero, unless the balance stays well above it), then the lowest value or
-  // the middle, whichever has room for its label.
+  // Round gridlines; the floor (zero, unless the balance stays well above it) is drawn stronger.
   const floor = bottom > 0 ? bottom : 0;
-  const ticks = [
-    ...new Set([
-      top,
-      floor,
-      bottom < 0 && Math.abs(y(bottom) - y(0)) > 16 ? bottom : (top + floor) / 2,
-    ]),
-  ];
+  const ticks = round.values;
   const shown = hover === null || asking ? null : days[hover]!;
   // A sensible range for the slider: up to what is in the bank, at least $500.
   const sliderMax = Math.max(50_000, Math.ceil(forecast.startBalanceMinor / 10_000) * 10_000);

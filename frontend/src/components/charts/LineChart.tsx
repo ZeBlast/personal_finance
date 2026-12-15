@@ -1,6 +1,6 @@
 import { memo, useCallback, useMemo, useRef, useState, type PointerEvent } from "react";
 import { useMeasuredWidth } from "../../hooks/useMeasuredWidth";
-import { drawnSize, fraction, paddedRange, segmentsOf } from "./math";
+import { drawnSize, fraction, roundRange, segmentsOf } from "./math";
 
 export interface LinePoint {
   /** `YYYY-MM-DD`. */
@@ -65,6 +65,8 @@ interface Layout {
   lastTime: number;
   low: number;
   high: number;
+  /** The gridlines, on round numbers. */
+  gridValues: number[];
   x: (time: number) => number;
   y: (value: number) => number;
   /** Every day with a point, sorted, with its x position. */
@@ -96,7 +98,7 @@ function layoutOf(shown: LineSeries[], width: number, height: number): Layout | 
     }
   }
   if (days.size === 0) return null;
-  const { low, high } = paddedRange(min, max);
+  const { low, high, values: gridValues } = roundRange(min, max);
   const x = (time: number) => LEFT + fraction(time, firstTime, lastTime) * (width - LEFT - RIGHT);
   const y = (value: number) => TOP + (1 - fraction(value, low, high)) * (height - TOP - BOTTOM);
   const dates = [...days].sort();
@@ -107,6 +109,7 @@ function layoutOf(shown: LineSeries[], width: number, height: number): Layout | 
     lastTime,
     low,
     high,
+    gridValues,
     x,
     y,
     dates,
@@ -123,33 +126,43 @@ const ChartBody = memo(function ChartBody({
   shown,
   layout,
   axis,
+  full,
   gapDays,
   showDots,
   labelClass,
 }: {
   labelClass: string;
+  /** The exact figure, for when the short axis labels cannot tell the gridlines apart. */
+  full: (value: number) => string;
   shown: LineSeries[];
   layout: Layout;
   axis: (value: number) => string;
   gapDays: number | undefined;
   showDots: boolean;
 }) {
-  const { width, height, x, y, low, high, firstTime, lastTime } = layout;
-  const gridValues = [0, 1, 2, 3].map((i) => low + ((high - low) * i) / 3);
+  const { width, height, x, y, low, gridValues, firstTime, lastTime } = layout;
+  // Short labels that come out the same for different gridlines say nothing: use the full figures.
+  const short = gridValues.map(axis);
+  const labels = new Set(short).size === short.length ? short : gridValues.map(full);
   return (
     <>
-      {gridValues.map((value) => (
+      {gridValues.map((value, i) => (
         <g key={value}>
           <line
             x1={LEFT}
             x2={width - RIGHT}
             y1={y(value)}
             y2={y(value)}
-            className="stroke-slate-200 dark:stroke-slate-700"
+            // Zero stands out when the chart goes below it (debts, an overdrawn balance).
+            className={
+              value === 0 && low < 0
+                ? "stroke-slate-400 dark:stroke-slate-400"
+                : "stroke-slate-200 dark:stroke-slate-700"
+            }
             strokeWidth="1"
           />
           <text x={LEFT - 6} y={y(value) + 3} textAnchor="end" className={labelClass}>
-            {axis(value)}
+            {labels[i]}
           </text>
         </g>
       ))}
@@ -234,12 +247,13 @@ export function LineChart({
   gapDays,
   dots,
   maxHeight,
-  drawToWidth = false,
+  drawToWidth = true,
 }: {
   series: LineSeries[];
   /**
    * Draw at the real width in pixels rather than scaling one drawing up or down, so its text and
-   * lines stay the same size however wide it is. Its height then follows, within limits.
+   * lines stay the same size however wide it is. Its height then follows, within limits. On unless
+   * turned off.
    */
   drawToWidth?: boolean;
   /** Caps the chart's height in pixels (it otherwise grows with its width), e.g. inside a card. */
@@ -258,9 +272,10 @@ export function LineChart({
 
   const shown = useMemo(() => series.filter((s) => !hidden.has(s.key)), [series, hidden]);
   const measured = useMeasuredWidth();
-  const { width, height } = drawToWidth
-    ? drawnSize(measured.width)
-    : { width: WIDTH, height: HEIGHT };
+  const drawn = drawToWidth ? drawnSize(measured.width) : { width: WIDTH, height: HEIGHT };
+  const width = drawn.width;
+  // A height limit shortens the drawing itself; scaling it down would shrink the text with it.
+  const height = drawToWidth && maxHeight ? Math.min(drawn.height, maxHeight) : drawn.height;
   const layout = useMemo(() => layoutOf(shown, width, height), [shown, width, height]);
   const showDots = dots ?? shown.every((s) => s.points.length <= 40);
   const axis = formatAxis ?? format;
@@ -303,6 +318,36 @@ export function LineChart({
     return (
       <div ref={measured.ref}>
         <p className="text-sm text-slate-500">No data yet.</p>
+      </div>
+    );
+  }
+
+  // One day's figures are not a trend: show them as numbers, not as a dot on an empty grid.
+  if (layout.dates.length === 1) {
+    const only = layout.dates[0]!;
+    return (
+      <div ref={measured.ref}>
+        <dl className="space-y-1">
+          {shown.map((s) => {
+            const p = layout.lookup.get(s.key)?.points[0];
+            return (
+              <div key={s.key} className="flex items-baseline justify-between gap-3">
+                <dt className="flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-300">
+                  <span
+                    aria-hidden="true"
+                    className="inline-block h-2 w-2 rounded-full"
+                    style={{ backgroundColor: s.color }}
+                  />
+                  {s.label}
+                </dt>
+                <dd className="text-lg font-semibold tabular-nums">{p ? format(p.value) : "—"}</dd>
+              </div>
+            );
+          })}
+        </dl>
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          Recorded on {shortDate(only)} only. A line appears once there is a second day.
+        </p>
       </div>
     );
   }
@@ -358,6 +403,7 @@ export function LineChart({
             shown={shown}
             layout={layout}
             axis={axis}
+            full={format}
             gapDays={gapDays}
             showDots={showDots}
             labelClass={drawToWidth ? "fill-slate-500 text-[11px]" : "fill-slate-500 text-[9px]"}

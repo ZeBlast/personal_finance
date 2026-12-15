@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
 import { api, errorMessage } from "../../api/client";
 import { formatDay } from "../../lib/time";
 import { Modal } from "../common/Modal";
@@ -167,13 +167,16 @@ function MapsDialog({
   const [busy, setBusy] = useState(false);
   const file = useRef<HTMLInputElement>(null);
 
-  const reload = () =>
-    api<SavedMap[]>(`/sandbox/saves?kind=${kind}`)
-      .then(setMaps)
-      .catch((e) => setError(errorMessage(e, "Could not list the saved maps.")));
+  const reload = useCallback(
+    () =>
+      api<SavedMap[]>(`/sandbox/saves?kind=${kind}`)
+        .then(setMaps)
+        .catch((e) => setError(errorMessage(e, "Could not list the saved maps."))),
+    [kind],
+  );
   useEffect(() => {
     void reload();
-  }, [kind]);
+  }, [reload]);
 
   async function run(work: () => Promise<void>, failure: string): Promise<void> {
     setBusy(true);

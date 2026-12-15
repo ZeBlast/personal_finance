@@ -396,6 +396,9 @@ function Canvas({
   const [notice, setNotice] = useState<string | null>(null);
 
   // Where every port is, in canvas units, measured after each render (nodes differ in height).
+  // After every render on purpose: anything can change a node's height. The comparison at the end
+  // stops it once the ports are where the state says.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
     const root = inner.current;
     if (!root) return;

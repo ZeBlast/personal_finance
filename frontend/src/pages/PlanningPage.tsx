@@ -112,7 +112,7 @@ export function PlanningPage() {
 /** Each card's statement and due date. */
 export function CardBillsPage() {
   return (
-    <section className="max-w-5xl space-y-4">
+    <section className="max-w-6xl space-y-4">
       <div>
         <h1 className="text-2xl font-semibold">Card bills</h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
@@ -127,7 +127,7 @@ export function CardBillsPage() {
 /** Regular pay, and what it adds up to this year. */
 export function PaychecksPage() {
   return (
-    <section className="max-w-5xl space-y-4">
+    <section className="max-w-6xl space-y-4">
       <div>
         <h1 className="text-2xl font-semibold">Paychecks</h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">What you are paid.</p>

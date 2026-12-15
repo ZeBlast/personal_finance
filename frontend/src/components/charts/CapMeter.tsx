@@ -1,8 +1,20 @@
 import { AlertTriangle, Check, CircleDot, TrendingUp } from "lucide-react";
 import { STATUS_WORD, historyWords } from "../../lib/caps";
 import type { Budget, CapStatus } from "../../types/analytics";
+import { BRAND_COLOR, GAIN_COLOR, LOSS_COLOR } from "./palette";
 
 const OVER_STRIPES = "repeating-linear-gradient(135deg, #d1543b 0 4px, #eea595 4px 7px)";
+
+/**
+ * The bar's colour by how the cap is doing, so green never means "heading over". The category keeps
+ * its own colour on the dot beside its name.
+ */
+const STATUS_FILL: Record<CapStatus, string> = {
+  ok: GAIN_COLOR,
+  risk: "#d97706",
+  full: "#637376",
+  over: LOSS_COLOR,
+};
 
 /**
  * Spending against a cap. The bar is what has been spent; past the cap line it turns striped red. In
@@ -15,6 +27,7 @@ export function CapMeter({
   expectedMinor = null,
   projectedMinor = null,
   color,
+  status,
   label,
   description,
 }: {
@@ -23,6 +36,8 @@ export function CapMeter({
   expectedMinor?: number | null;
   projectedMinor?: number | null;
   color: string | null;
+  /** How the cap is doing: colours the bar. Without it the bar takes `color` (or the brand colour). */
+  status?: CapStatus | undefined;
   label: string;
   /** The meter's reading, in words, for screen readers and on hover. */
   description: string;
@@ -31,7 +46,7 @@ export function CapMeter({
   const spent = Math.max(0, spentMinor);
   const domain = Math.max(cap, spent, projectedMinor ?? 0, 1);
   const at = (minor: number): string => `${(Math.min(minor, domain) / domain) * 100}%`;
-  const fill = color ?? "#2a8f88";
+  const fill = status ? STATUS_FILL[status] : (color ?? BRAND_COLOR);
   return (
     <div
       role="meter"
@@ -65,6 +80,7 @@ export function CapMeter({
       {domain > cap && (
         <div
           aria-hidden="true"
+          title="The cap"
           className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-slate-800 transition-[left] duration-500 dark:bg-slate-100"
           style={{ left: at(cap) }}
         />
@@ -73,11 +89,36 @@ export function CapMeter({
         <div
           aria-hidden="true"
           data-testid="pace-mark"
+          title="An even pace for today"
           className="absolute top-0 h-1.5 w-0.5 -translate-x-1/2 bg-slate-500 transition-[left] duration-500 dark:bg-slate-300"
           style={{ left: at(expectedMinor) }}
         />
       )}
     </div>
+  );
+}
+
+/** What the parts of a cap meter mean, in one line, for under a list of meters. */
+export function CapMeterKey() {
+  return (
+    <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+      <span className="inline-flex items-center gap-1.5">
+        <span
+          aria-hidden="true"
+          className="relative inline-block h-2 w-5 rounded-full bg-slate-400"
+        >
+          <span className="absolute inset-y-0 right-0 w-2 rounded-r-full bg-slate-400/40" />
+        </span>
+        Spent so far; paler: where the month looks set to end
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <span
+          aria-hidden="true"
+          className="inline-block h-2 w-0.5 bg-slate-500 dark:bg-slate-300"
+        />
+        An even pace for today
+      </span>
+    </p>
   );
 }
 

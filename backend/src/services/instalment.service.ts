@@ -283,11 +283,15 @@ export function checkInstalmentEdit(
  * changed an amount or currency so the repayments together exceed the purchase (the newest are
  * unlinked until they fit). Part of detection.
  */
-export function resetInstalments(tx: Tx, now: string): void {
+export function resetInstalments(tx: Tx, now: string): number[] {
+  const restored: number[] = [];
   const orphans = tx.all<{ id: number }>(sql`
     select id from transactions where instalment_of_id is not null
       and not exists (select 1 from instalment_purchases p where p.transaction_id = instalment_of_id)`);
-  for (const { id } of orphans) restore(tx, id, load(tx, id), now);
+  for (const { id } of orphans) {
+    restore(tx, id, load(tx, id), now);
+    restored.push(id);
+  }
   // Newest first, so the newest are the ones unlinked.
   const linked = tx.all<{ id: number; of: number }>(sql`
     select id, instalment_of_id as "of" from transactions where instalment_of_id is not null
@@ -302,10 +306,12 @@ export function resetInstalments(tx: Tx, now: string): void {
       const bad = r.amount <= 0 || r.currency !== p.currency || p.amount <= 0;
       if (bad || total > p.amount) {
         restore(tx, r.id, r, now);
+        restored.push(r.id);
         total -= r.amount;
       }
     }
   }
+  return restored;
 }
 
 /**

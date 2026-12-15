@@ -1,3 +1,4 @@
+import { TrendingUp } from "lucide-react";
 import { Link } from "react-router-dom";
 import { CapStatusLabel } from "../components/charts/CapMeter";
 import { SpendingBucket } from "../components/charts/SpendingBucket";
@@ -27,7 +28,7 @@ export function bucketReading(
       | "remainingMinor"
       | "expectedMinor"
       | "projectedMinor"
-    > & { name: string; color: string | null })
+    > & { name: string; color: string | null; needLook?: number })
   | null {
   if (categoryId !== null) {
     const cap = data.budgets.find((b) => b.categoryId === categoryId);
@@ -47,6 +48,8 @@ export function bucketReading(
     remainingMinor,
     expectedMinor: hasPace ? totalExpected(data.budgets) : null,
     projectedMinor: null,
+    // Caps that are over or heading over, though the total is still under.
+    needLook: data.budgets.filter((b) => b.status === "over" || b.status === "risk").length,
   };
 }
 
@@ -150,7 +153,15 @@ export default defineWidget({
                   {config.month === "previous" && ` in ${monthLabel(month)}`}
                 </div>
                 <div className="mt-1 flex min-h-8 flex-wrap content-start items-center justify-center gap-x-2 @min-[28rem]:justify-start">
-                  <CapStatusLabel status={reading.status} />
+                  {reading.status === "ok" && (reading.needLook ?? 0) > 0 ? (
+                    <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-amber-700 dark:text-amber-400">
+                      <TrendingUp aria-hidden="true" className="h-3.5 w-3.5" />
+                      Under in total, {reading.needLook}{" "}
+                      {reading.needLook === 1 ? "cap needs" : "caps need"} a look
+                    </span>
+                  ) : (
+                    <CapStatusLabel status={reading.status} />
+                  )}
                   <span className="text-xs text-slate-500 dark:text-slate-400">
                     {capDetail(reading, daysLeft, money)}
                   </span>

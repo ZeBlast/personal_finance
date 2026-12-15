@@ -3,6 +3,7 @@ import { transactions } from "../../../drizzle/schema.js";
 import type { AppDb } from "../db/client.js";
 import { addDays, localToday } from "../utils/dates.js";
 import { AppError, notFound } from "../utils/errors.js";
+import { amountKey, byAmount, type Within } from "./amount-groups.js";
 import { namesAgree } from "./paypal-mirror.service.js";
 import {
   clearRefundAllocation,
@@ -57,10 +58,12 @@ export function matchRefunds(
   const used = new Set<number>();
   const pairs: Array<[number, number]> = [];
   const ordered = [...refunds].sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
+  // Only the same amount can match, so each refund looks at just those (not at every row).
+  const chargesByAmount = byAmount(charges, (c) => c.amount);
   for (const r of ordered) {
     // A reward or payout is left for the user to check (see the Review page).
     if (PERSON_TO_PERSON.test(r.text) || GENERIC_CREDIT.test(r.text)) continue;
-    const fits = charges.filter((c) => {
+    const fits = (chargesByAmount.get(amountKey(r.currency, r.amount)) ?? []).filter((c) => {
       if (used.has(c.id) || c.refunded || c.amount !== r.amount || c.currency !== r.currency) {
         return false;
       }
@@ -82,13 +85,23 @@ export function matchRefunds(
 type Tx = Pick<AppDb, "all" | "run" | "update">;
 
 /** Clears what detection linked last time, so it is worked out again. Part of detection. */
-export function resetRefunds(tx: Tx): void {
+export function resetRefunds(tx: Tx, within: Within = () => sql``): number[] {
   tx.run(sql`update transactions set refund_of_id = null, refund_source = null
-    where refund_source = 'auto'`);
+    where refund_source = 'auto'${within(sql`amount_minor`)}`);
   // A link the user made whose charge is gone (removed by a sync) is dropped.
-  tx.run(sql`update transactions set refund_of_id = null, refund_source = null
-    where refund_of_id is not null
-      and not exists (select 1 from transactions o where o.id = transactions.refund_of_id)`);
+  const dangling = tx
+    .all<{ id: number }>(
+      sql`select id from transactions
+      where refund_of_id is not null
+        and not exists (select 1 from transactions o where o.id = transactions.refund_of_id)`,
+    )
+    .map((r) => r.id);
+  if (dangling.length > 0) {
+    tx.run(sql`update transactions set refund_of_id = null, refund_source = null
+      where refund_of_id is not null
+        and not exists (select 1 from transactions o where o.id = transactions.refund_of_id)`);
+  }
+  return dangling;
 }
 
 /**
@@ -96,7 +109,7 @@ export function resetRefunds(tx: Tx): void {
  * that count are looked at: a copy of a purchase shown on two accounts (PayPal and the card that
  * paid) is skipped, so a refund links to the charge that counts. Part of detection.
  */
-export function detectRefunds(tx: Tx, now: string): number {
+export function detectRefunds(tx: Tx, now: string, within: Within = () => sql``): number {
   const text = sql`coalesce(t.merchant_name_user, '') || ' ' || coalesce(t.merchant_name, '') || ' ' || t.name`;
   const counted = sql`t.is_transfer = 0 and t.pending = 0 and a.hidden = 0
     and a.type in ('credit', 'depository')`;
@@ -115,7 +128,7 @@ export function detectRefunds(tx: Tx, now: string): number {
       and t.instalment_of_id is null
       and coalesce(nullif(trim(t.sender_user), ''), nullif(trim(t.sender), '')) is null
       and coalesce(c.income_treatment, '') <> 'income'
-      and coalesce(t.plaid_category_primary, '') <> 'INCOME'`);
+      and coalesce(t.plaid_category_primary, '') <> 'INCOME'${within(sql`t.amount_minor`)}`);
   if (refunds.length === 0) return 0;
   const charges = tx.all<{
     id: number;
@@ -130,7 +143,8 @@ export function detectRefunds(tx: Tx, now: string): number {
       exists (select 1 from transactions r where r.refund_of_id = t.id) as refunded
     from transactions t join accounts a on a.id = t.account_id
     where ${counted} and t.amount_minor > 0 and t.refund_of_id is null and t.instalment_of_id is null
-      and coalesce(nullif(trim(t.recipient_user), ''), nullif(trim(t.recipient), '')) is null`);
+      and coalesce(nullif(trim(t.recipient_user), ''), nullif(trim(t.recipient), '')) is null
+      ${within(sql`t.amount_minor`)}`);
   const pairs = matchRefunds(
     refunds,
     charges.map((c) => ({ ...c, refunded: c.refunded === 1 })),

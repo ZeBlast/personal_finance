@@ -1,5 +1,5 @@
 import { useMeasuredWidth } from "../../hooks/useMeasuredWidth";
-import { drawnSize, niceMax, ticks } from "./math";
+import { drawnSize, roundTicks } from "./math";
 
 export interface ColumnSeries {
   key: string;
@@ -33,7 +33,7 @@ export function ColumnChart({
   formatAxis,
   colorFor,
   fit = false,
-  drawToWidth = false,
+  drawToWidth = !fit,
 }: {
   series: ColumnSeries[];
   groups: ColumnGroup[];
@@ -47,7 +47,8 @@ export function ColumnChart({
   fit?: boolean;
   /**
    * Draw at the real width in pixels rather than scaling one drawing up or down, so its text stays
-   * the same size however wide it is. Its height then follows, within limits.
+   * the same size however wide it is. Its height then follows, within limits. On unless turned
+   * off, or the chart is fitted to its box.
    */
   drawToWidth?: boolean;
 }) {
@@ -57,9 +58,10 @@ export function ColumnChart({
     : { width: DEFAULT_WIDTH, height: DEFAULT_HEIGHT };
   const labelClass = drawToWidth ? "fill-slate-500 text-[11px]" : "fill-slate-500 text-[9px]";
   const all = groups.flatMap((g) => g.values);
-  const top = niceMax(Math.max(0, ...all));
-  const lowest = Math.min(0, ...all);
-  const bottom = lowest < 0 ? -niceMax(-lowest) : 0;
+  // Round gridlines that just enclose the data (5.03k tops out at 6k, not at 10k).
+  const range = roundTicks(Math.min(0, ...all), Math.max(0, ...all) || 1);
+  const top = range.high;
+  const bottom = range.low;
   const span = top - bottom || 1;
 
   const plotW = width - LEFT - RIGHT;
@@ -68,9 +70,9 @@ export function ColumnChart({
   const zero = y(0);
 
   const groupW = plotW / Math.max(1, groups.length);
-  const barW = Math.min(28, (groupW * 0.7) / Math.max(1, series.length));
+  const barW = Math.min(22, (groupW * 0.7) / Math.max(1, series.length));
   const axis = formatAxis ?? format;
-  const gridValues = [...ticks(top, 4), ...(bottom < 0 ? [bottom] : [])];
+  const gridValues = range.values;
 
   const summary = groups
     .map(
@@ -128,8 +130,9 @@ export function ColumnChart({
                     y={barTop}
                     width={Math.max(1, barW - 2)}
                     height={height}
-                    rx="2"
+                    rx="3"
                     fill={colorFor ? colorFor(value, si) : s.color}
+                    fillOpacity={0.9}
                   >
                     <title>{`${group.label}, ${s.label}: ${format(value)}`}</title>
                   </rect>

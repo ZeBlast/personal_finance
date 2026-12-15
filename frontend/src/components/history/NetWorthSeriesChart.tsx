@@ -16,7 +16,7 @@ export function NetWorthSeriesChart({
   series,
   breakdown,
   maxHeight,
-  drawToWidth = false,
+  drawToWidth = true,
 }: {
   series: NetWorthSeries;
   /** Draw at the real width, for a dashboard that fits the window. */

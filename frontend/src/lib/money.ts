@@ -47,10 +47,13 @@ export function formatQuantity(quantity: number): string {
   return new Intl.NumberFormat(undefined, { maximumFractionDigits: 4 }).format(quantity);
 }
 
-/** Whole dollars shortened for a chart axis: "$450", "$1.2k", "$3k". */
+/** Whole dollars shortened for a chart axis: "$450", "$1.2k", "$3k", "$1.5M". */
 export function formatAxisMoney(minor: number): string {
   const dollars = Math.round(Math.abs(minor) / 100);
   const sign = minor < 0 && dollars > 0 ? "-" : "";
+  if (dollars >= 1_000_000) {
+    return `${sign}$${(dollars / 1_000_000).toFixed(dollars % 1_000_000 === 0 ? 0 : 1)}M`;
+  }
   return dollars >= 1000
     ? `${sign}$${(dollars / 1000).toFixed(dollars % 1000 === 0 ? 0 : 1)}k`
     : `${sign}$${dollars}`;

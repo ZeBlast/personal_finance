@@ -230,7 +230,10 @@ export function pairTransfers(
         .run();
     }
   });
-  detectInternalTransfers(db, now);
+  // The two, and whatever either was paired with before (released to be matched again).
+  detectInternalTransfers(db, now, {
+    ids: [a.id, b.id, a.transferPairId, b.transferPairId],
+  });
   return getTransaction(db, id);
 }
 
@@ -258,9 +261,11 @@ export function unlinkTransfer(
       .set({ transferPairId: null, updatedAt: now })
       .where(eq(transactions.id, partner.id))
       .run();
-    detectInternalTransfers(db, now);
+    detectInternalTransfers(db, now, { ids: [partner.id], amounts: [t.amountMinor] });
     return null;
   }
+  // The partner may be removed below (one the app added for the link), so note its amount first.
+  const partnerAmount = load(db, t.transferPairId).amountMinor;
   db.transaction((tx) => {
     detach(tx, t, now);
     tx.update(transactions)
@@ -268,7 +273,7 @@ export function unlinkTransfer(
       .where(eq(transactions.id, id))
       .run();
   });
-  detectInternalTransfers(db, now);
+  detectInternalTransfers(db, now, { ids: [id, t.transferPairId], amounts: [partnerAmount] });
   return getTransaction(db, id);
 }
 

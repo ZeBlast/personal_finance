@@ -1,4 +1,4 @@
-import { colorAt } from "./palette";
+import { CHART_COLORS } from "./palette";
 
 export interface BarRow {
   key: string;
@@ -28,8 +28,10 @@ export function BarList({
   const max = Math.max(1, ...shown.map((r) => r.value));
   return (
     <ul className="space-y-2">
-      {shown.map((row, index) => {
-        const color = row.color ?? colorAt(index);
+      {shown.map((row) => {
+        // Rows with no colour of their own all share one: a colour per rank would mean nothing,
+        // and would change whenever the order did.
+        const color = row.color ?? CHART_COLORS[0];
         return (
           <li key={row.key} className="text-sm">
             <div className="flex items-baseline justify-between gap-3">
