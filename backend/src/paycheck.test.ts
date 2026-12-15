@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { findPaychecks } from "./services/paycheck.service.js";
-import { addDays } from "./utils/dates.js";
+import { addDays, localToday } from "./utils/dates.js";
 import { makeTestApp } from "./test-helpers.js";
 
 const cleanups: Array<() => void> = [];
@@ -44,6 +44,9 @@ describe("finding paychecks", () => {
       ["State Agency", "semimonthly"],
       ["Side Gig LLC", "monthly"],
     ]);
+    // Still on the 1st and 15th: Oct 1, 15, Nov 1, 15, Dec 1, 15 (not every fifteen days, which
+    // drifts to Sep 30, Oct 15, 30, Nov 14, 29, Dec 14, 29 and counts one payday too many).
+    expect(found[0]).toMatchObject({ nextExpected: "2026-10-01", paydaysLeft: 6 });
   });
 
   it("leaves out irregular income, and pay that stopped", () => {
@@ -73,7 +76,7 @@ describe("paychecks from the data", () => {
         .send({ name: "Checking", kind: "checking" })
         .expect(201)
     ).body.id as number;
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localToday();
     for (let i = 8; i >= 1; i--) {
       const res = await t
         .call("post", "/api/transactions")

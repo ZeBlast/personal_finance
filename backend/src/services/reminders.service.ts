@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { plaidItems } from "../../../drizzle/schema.js";
 import type { AppDb } from "../db/client.js";
-import { addDays, isRealDate } from "../utils/dates.js";
+import { addDays, isRealDate, localToday } from "../utils/dates.js";
 import { AppError } from "../utils/errors.js";
 import { budgetMonth } from "./budget.service.js";
 import { cashForecast } from "./forecast.service.js";
@@ -43,7 +43,7 @@ function formatMinorPlain(minor: number, currency: string): string {
   );
 }
 
-export function dueReminders(db: AppDb, today = new Date().toISOString().slice(0, 10)): Reminder[] {
+export function dueReminders(db: AppDb, today = localToday()): Reminder[] {
   if (!isRealDate(today)) throw new AppError(400, "invalid_date", "Use a real day.");
   const settings = getSettings(db);
   const wanted = settings.reminders;

@@ -11,6 +11,7 @@ import type { GatewayAccount } from "../plaid/gateway.js";
 import { notFound } from "../utils/errors.js";
 import { toMinorUnits } from "../utils/money.js";
 import { currentCreditLimit, observeCreditLimit } from "./credit-limit.service.js";
+import { localToday } from "../utils/dates.js";
 
 /** Display colors handed out to accounts in order; also used by the calendar later. */
 const PALETTE = [
@@ -122,7 +123,7 @@ export function listAccounts(
     .from(accounts)
     .leftJoin(plaidItems, eq(accounts.plaidItemId, plaidItems.id));
   const rows = itemId === undefined ? query : query.where(eq(accounts.plaidItemId, itemId));
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localToday();
   const latest = new Map<
     number,
     { statementDate: string; status: "matched" | "unresolved"; differenceMinor: number }

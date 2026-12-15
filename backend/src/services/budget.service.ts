@@ -1,7 +1,14 @@
 import { and, asc, eq, gte, lt, lte } from "drizzle-orm";
 import { budgets, categories } from "../../../drizzle/schema.js";
 import type { AppDb } from "../db/client.js";
-import { addMonths, firstOfMonth, isRealDate, isRealMonth, lastOfMonth } from "../utils/dates.js";
+import {
+  addMonths,
+  firstOfMonth,
+  isRealDate,
+  isRealMonth,
+  lastOfMonth,
+  localToday,
+} from "../utils/dates.js";
 import { AppError, notFound } from "../utils/errors.js";
 import { categorySpending, summarize } from "./analytics.service.js";
 import { completeMonths, type LeftOutAccount } from "./history-coverage.service.js";
@@ -297,7 +304,7 @@ function toDto(
   db: AppDb,
   row: BudgetRow & { inherited?: boolean },
   environment: string,
-  today: string = new Date().toISOString().slice(0, 10),
+  today: string = localToday(),
 ): BudgetDto {
   const month = row.periodStart.slice(0, 7);
   const category = db.select().from(categories).where(eq(categories.id, row.categoryId)).get()!;

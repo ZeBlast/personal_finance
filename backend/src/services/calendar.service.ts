@@ -7,7 +7,7 @@ import {
   plannedTransactions,
 } from "../../../drizzle/schema.js";
 import type { AppDb } from "../db/client.js";
-import { addDays, firstOfMonth, isRealDate, lastOfMonth } from "../utils/dates.js";
+import { addDays, firstOfMonth, isRealDate, lastOfMonth, localToday } from "../utils/dates.js";
 import { AppError, notFound } from "../utils/errors.js";
 import {
   describeRule,
@@ -228,7 +228,7 @@ function ruleOfInput(input: PlannedInput): RepeatRule {
   };
 }
 
-const todayOf = (): string => new Date().toISOString().slice(0, 10);
+const todayOf = (): string => localToday();
 
 function describe(db: AppDb, row: PlannedRow, resolved: Set<string>): PlannedDto {
   const rule = ruleOf(row);

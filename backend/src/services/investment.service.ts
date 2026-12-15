@@ -13,7 +13,7 @@ import type {
   HoldingsSnapshot,
   InvestmentTransactionsResult,
 } from "../plaid/gateway.js";
-import { isRealDate } from "../utils/dates.js";
+import { isRealDate, localDayOf } from "../utils/dates.js";
 import { AppError, notFound } from "../utils/errors.js";
 import { toMinorUnits } from "../utils/money.js";
 import { accountColor, accountIdsByPlaidId } from "./account.service.js";
@@ -498,7 +498,7 @@ export function setManualHoldings(
   if (rows.length > MAX_MANUAL_HOLDINGS) {
     throw new AppError(400, "too_many_holdings", `At most ${MAX_MANUAL_HOLDINGS} holdings.`);
   }
-  const today = now.slice(0, 10);
+  const today = localDayOf(now);
   return db.transaction((tx) => {
     const positions: PositionInput[] = [];
     const seen = new Set<number>();

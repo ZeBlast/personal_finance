@@ -1,7 +1,7 @@
 import { asc, eq } from "drizzle-orm";
 import { goals } from "../../../drizzle/schema.js";
 import type { AppDb } from "../db/client.js";
-import { isRealDate } from "../utils/dates.js";
+import { isRealDate, localDayOf, localToday } from "../utils/dates.js";
 import { AppError, notFound } from "../utils/errors.js";
 import { listAccounts } from "./account.service.js";
 
@@ -254,7 +254,7 @@ function toDtos(rows: Array<typeof goals.$inferSelect>, today: string, db: AppDb
   });
 }
 
-const todayOf = (): string => new Date().toISOString().slice(0, 10);
+const todayOf = (): string => localToday();
 
 function allRows(db: AppDb) {
   return db.select().from(goals).orderBy(asc(goals.id)).all();
@@ -309,7 +309,7 @@ export function createGoal(db: AppDb, input: GoalInput, now = new Date().toISOSt
     .values({ ...valuesOf(input), createdAt: now, updatedAt: now })
     .returning()
     .get();
-  return goalDto(db, row.id, now.slice(0, 10));
+  return goalDto(db, row.id, localDayOf(now));
 }
 
 export function updateGoal(
@@ -326,7 +326,7 @@ export function updateGoal(
     .returning()
     .get();
   if (!row) throw notFound("That goal");
-  return goalDto(db, row.id, now.slice(0, 10));
+  return goalDto(db, row.id, localDayOf(now));
 }
 
 export function deleteGoal(db: AppDb, id: number): void {

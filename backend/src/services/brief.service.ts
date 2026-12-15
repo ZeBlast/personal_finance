@@ -1,5 +1,5 @@
 import type { AppDb } from "../db/client.js";
-import { addDays, isRealDate } from "../utils/dates.js";
+import { addDays, isRealDate, localToday } from "../utils/dates.js";
 import { AppError } from "../utils/errors.js";
 import { listAccounts, type AccountSummary } from "./account.service.js";
 import { summarize } from "./analytics.service.js";
@@ -111,7 +111,7 @@ export function dailyBrief(
   db: AppDb,
   options: { today?: string | undefined; bufferMinor?: number | undefined } = {},
 ): DailyBrief {
-  const today = options.today ?? new Date().toISOString().slice(0, 10);
+  const today = options.today ?? localToday();
   if (!isRealDate(today)) throw new AppError(400, "invalid_date", "Use a real day.");
   const buffer = Math.max(0, options.bufferMinor ?? 0);
   const settings = getSettings(db);

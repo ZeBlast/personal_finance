@@ -5,7 +5,7 @@ import {
   trackedSubscriptions,
 } from "../../../drizzle/schema.js";
 import type { AppDb } from "../db/client.js";
-import { addDays } from "../utils/dates.js";
+import { addDays, localToday } from "../utils/dates.js";
 import { AppError, notFound } from "../utils/errors.js";
 import { recurringReport } from "./recurring.service.js";
 import { getSettings } from "./settings.service.js";
@@ -46,11 +46,7 @@ function requireSubscription(db: AppDb, id: number) {
 }
 
 /** Newest first: what was paid to the subscription's merchant over the last three years. */
-export function paymentHistory(
-  db: AppDb,
-  id: number,
-  today = new Date().toISOString().slice(0, 10),
-): PaymentHistory {
+export function paymentHistory(db: AppDb, id: number, today = localToday()): PaymentHistory {
   const row = requireSubscription(db, id);
   let match = row.paymentMatch?.trim() ?? "";
   let matchSource: PaymentHistory["matchSource"] = "set";
@@ -162,10 +158,7 @@ const AHEAD_DAYS: Record<RenewalKind, number> = {
 const PRICE_DAYS = 60;
 
 /** What is coming up, soonest first, without the items the user dismissed. */
-export function renewalInbox(
-  db: AppDb,
-  today = new Date().toISOString().slice(0, 10),
-): RenewalItem[] {
+export function renewalInbox(db: AppDb, today = localToday()): RenewalItem[] {
   const items: RenewalItem[] = [];
   const within = (date: string | null, kind: RenewalKind): date is string =>
     date !== null && date >= today && date <= addDays(today, AHEAD_DAYS[kind]);

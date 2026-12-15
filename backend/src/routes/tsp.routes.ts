@@ -33,6 +33,7 @@ import {
   tspAccountIds,
   updateAllTspAccounts,
 } from "../services/tsp.service.js";
+import { localDayOf } from "../utils/dates.js";
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");
 const idParam = z.coerce.number().int().positive();
@@ -87,7 +88,7 @@ export function tspRoutes(db: AppDb): Router {
    */
   const refresh = (): { applied: number; refreshed: number; waiting: number } => {
     const result = updateAllTspAccounts(db, { now: now() });
-    rebuildAllTspHistories(db, tspAccountIds(db), now().slice(0, 10));
+    rebuildAllTspHistories(db, tspAccountIds(db), localDayOf(now()));
     return result;
   };
 
@@ -167,7 +168,7 @@ export function tspRoutes(db: AppDb): Router {
     const id = idParam.parse(req.params["id"]);
     const applied = applyDueContributions(db, { accountId: id, now: now() });
     const refreshed = refreshTspValues(db, { accountId: id, now: now() });
-    if (applied.applied > 0) rebuildTspBalanceHistory(db, id, now().slice(0, 10));
+    if (applied.applied > 0) rebuildTspBalanceHistory(db, id, localDayOf(now()));
     res.json({ ...applied, refreshed });
   });
 
@@ -198,7 +199,7 @@ export function tspRoutes(db: AppDb): Router {
       now: now(),
     });
     const refreshed = refreshTspValues(db, { accountId: id, now: now() });
-    const history = rebuildTspBalanceHistory(db, id, now().slice(0, 10));
+    const history = rebuildTspBalanceHistory(db, id, localDayOf(now()));
     res.json({ ...summary, refreshed, history });
   });
 

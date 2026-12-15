@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { refundConfidence, refundReview } from "./services/refund.service.js";
 import { makeTestApp } from "./test-helpers.js";
+import { localToday } from "./utils/dates.js";
 
 const cleanups: Array<() => void> = [];
 afterEach(() => {
@@ -510,7 +511,7 @@ describe("refund suggestions with a confidence", () => {
       direction: "out",
     });
     const credit = await add({
-      date: new Date().toISOString().slice(0, 10),
+      date: localToday(),
       merchant: "Shop A",
       amountMinor: 3_000,
       direction: "in",

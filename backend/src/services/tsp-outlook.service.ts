@@ -4,6 +4,7 @@ import type { AppDb } from "../db/client.js";
 import { findKnownFund } from "./investment-funds.js";
 import { heldFunds, isTspAccount } from "./tsp.service.js";
 import { AppError } from "../utils/errors.js";
+import { localToday } from "../utils/dates.js";
 
 /**
  * The past years of a TSP account's funds, for a retirement range: what the account's current mix
@@ -102,11 +103,7 @@ export function mixReturns(
   };
 }
 
-export function tspOutlook(
-  db: AppDb,
-  accountId: number,
-  today = new Date().toISOString().slice(0, 10),
-): FundOutlook {
+export function tspOutlook(db: AppDb, accountId: number, today = localToday()): FundOutlook {
   if (!isTspAccount(db, accountId))
     throw new AppError(404, "not_found", "That TSP account was not found");
   const prices = db

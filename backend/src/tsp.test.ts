@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { AppError } from "./utils/errors.js";
-import { addDays } from "./utils/dates.js";
+import { addDays, localToday } from "./utils/dates.js";
 import {
   fetchFundPrices,
   importFundPriceCsv,
@@ -808,7 +808,7 @@ describe("setting up the plan", () => {
 describe("through the API", () => {
   it("creates an account, takes a price file, applies a contribution, and shows the result", async () => {
     const t = app();
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localToday();
     const start = addDays(today, -20);
     const created = await t
       .call("post", "/api/tsp/accounts")

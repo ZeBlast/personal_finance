@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { makeTestApp } from "./test-helpers.js";
+import { localToday } from "./utils/dates.js";
 
 const cleanups: Array<() => void> = [];
 afterEach(() => {
@@ -313,7 +314,7 @@ describe("previewing a rule's real effect", () => {
         .send({ ...cartRule, categoryId: dining, scope: "new" })
         .expect(201)
     ).body;
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localToday();
     expect(rule.appliesFrom).toBe(today);
     await add("Cart Today", today);
     const p = await preview({ matchValue: "cart", categoryId: dining, scope: "new" });

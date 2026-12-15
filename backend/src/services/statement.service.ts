@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { accounts, cardBills } from "../../../drizzle/schema.js";
 import type { AppDb } from "../db/client.js";
-import { addDays, addMonths, lastOfMonth } from "../utils/dates.js";
+import { addDays, addMonths, lastOfMonth, localToday } from "../utils/dates.js";
 import { AppError, notFound } from "../utils/errors.js";
 import { listAccounts } from "./account.service.js";
 import { getSettings } from "./settings.service.js";
@@ -174,7 +174,7 @@ export function statements(
   db: AppDb,
   accountId: number,
   count = 12,
-  today = new Date().toISOString().slice(0, 10),
+  today = localToday(),
 ): Statements {
   const all = fullStatements(db, accountId, count, today);
   return {
@@ -314,7 +314,7 @@ export interface CombinedStatements {
 export function combinedStatements(
   db: AppDb,
   count = 12,
-  today = new Date().toISOString().slice(0, 10),
+  today = localToday(),
 ): CombinedStatements {
   const environment = getSettings(db).plaidEnvironment;
   const all = listAccounts(db).filter(

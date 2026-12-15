@@ -12,7 +12,7 @@ import { IS_INCOME, NOT_TRANSFER } from "./analytics.service.js";
 import { syncCategoryTransfers } from "./transfer.service.js";
 import { AppError, notFound } from "../utils/errors.js";
 import { merchantKey } from "../utils/merchant.js";
-import { isRealDate } from "../utils/dates.js";
+import { isRealDate, localDayOf, localToday } from "../utils/dates.js";
 
 export const RULE_FIELDS = ["merchant", "name", "recipient", "sender", "plaid_category"] as const;
 export const RULE_OPERATORS = ["equals", "contains", "starts_with", "same_merchant"] as const;
@@ -433,11 +433,11 @@ function withBatch(db: AppDb, ruleId: number, batchId: number | null): SavedRule
 }
 
 /**
- * The day "today" means for a rule: the client's own date when it sends one (the server's UTC date
- * can be a day ahead or behind), as long as it is a real day within a day of the server's.
+ * The day "today" means for a rule: the client's own date when it sends one, as long as it is a
+ * real day within a day of the server's local date.
  */
 export function resolveToday(clientToday: string | undefined, now: string): string {
-  const server = now.slice(0, 10);
+  const server = localDayOf(now);
   if (clientToday === undefined) return server;
   const gap = Math.abs(Date.parse(`${clientToday}T00:00:00Z`) - Date.parse(`${server}T00:00:00Z`));
   if (!isRealDate(clientToday) || gap > 86_400_000) {
@@ -905,4 +905,4 @@ export function undoBatch(
   });
 }
 
-const todayIso = (): string => new Date().toISOString().slice(0, 10);
+const todayIso = (): string => localToday();

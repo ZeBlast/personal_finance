@@ -1,7 +1,7 @@
 import { desc, eq, sql } from "drizzle-orm";
 import { reconciliations } from "../../../drizzle/schema.js";
 import type { AppDb } from "../db/client.js";
-import { addDays, isRealDate } from "../utils/dates.js";
+import { addDays, isRealDate, localDayOf, localToday } from "../utils/dates.js";
 import { AppError, notFound } from "../utils/errors.js";
 import { listAccounts } from "./account.service.js";
 import { accountCoverage, historyStart } from "./history-coverage.service.js";
@@ -70,7 +70,7 @@ const QUIET_DAYS = 10;
 const QUIET_TIMES_USUAL = 3;
 const QUIET_LOOKBACK_DAYS = 90;
 
-const todayIso = (): string => new Date().toISOString().slice(0, 10);
+const todayIso = (): string => localToday();
 
 /** The day after the newest saved check before this statement, if it is recent enough. */
 function periodStart(db: AppDb, accountId: number, statementDate: string): string {
@@ -307,7 +307,7 @@ export function saveReconciliation(
     input.accountId,
     input.statementDate,
     input.statementBalanceMinor,
-    now.slice(0, 10),
+    localDayOf(now),
   );
   const unvouched = check.gaps.some(
     (g) => g.reason === "not_synced" || g.reason === "no_longer_shared",

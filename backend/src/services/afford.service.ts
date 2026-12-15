@@ -1,5 +1,5 @@
 import type { AppDb } from "../db/client.js";
-import { addDays, addMonths, isRealDate, lastOfMonth } from "../utils/dates.js";
+import { addDays, addMonths, isRealDate, lastOfMonth, localToday } from "../utils/dates.js";
 import { AppError } from "../utils/errors.js";
 import { briefCashAccounts, goalMoneyInCash } from "./brief.service.js";
 import { cashForecast, lowestBalance } from "./forecast.service.js";
@@ -101,7 +101,7 @@ export function affordCheck(
     today?: string | undefined;
   },
 ): AffordAnswer {
-  const today = options.today ?? new Date().toISOString().slice(0, 10);
+  const today = options.today ?? localToday();
   if (!isRealDate(today)) throw new AppError(400, "invalid_date", "Use a real day.");
   const span = options.days ?? 90;
   const horizonEnd = addDays(today, span);

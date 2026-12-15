@@ -4,7 +4,7 @@ import { outlookInputs } from "./services/outlook.service.js";
 import { seriesDatesIn } from "./services/plan-dates.js";
 import { yearAhead } from "./services/year-ahead.service.js";
 import { makeTestApp } from "./test-helpers.js";
-import { addMonths } from "./utils/dates.js";
+import { addMonths, localToday } from "./utils/dates.js";
 
 /** Cases found in the whole-branch review of the planning tools. */
 
@@ -27,7 +27,7 @@ describe("twice-a-month pay", () => {
 });
 
 // Recurring series are found from recent history, so these run on the real clock.
-const now = new Date().toISOString().slice(0, 10);
+const now = localToday();
 const thisMonth = now.slice(0, 7);
 const nextMonth = addMonths(thisMonth, 1);
 

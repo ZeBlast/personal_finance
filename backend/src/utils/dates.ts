@@ -19,6 +19,21 @@ export function isRealMonth(value: string): boolean {
   return MONTH.test(value) && isRealDate(`${value}-01`);
 }
 
+/**
+ * Today's date where the app runs, as YYYY-MM-DD. The backend runs on the user's own computer, so
+ * its local time zone is theirs: in New York at 8 pm it is still today, where the UTC date
+ * (`toISOString`) would already be tomorrow.
+ */
+export function localToday(now: Date = new Date()): string {
+  const pad = (n: number): string => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+/** The local date of a moment written as an ISO timestamp (such as a `now` passed in). */
+export function localDayOf(iso: string): string {
+  return localToday(new Date(iso));
+}
+
 const toDay = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
 const fromDay = (day: string): number => Date.parse(`${day}T00:00:00Z`);
 

@@ -21,6 +21,8 @@ export interface ForecastEvent {
   /** A charge paid with a card bill: the card's name, and the day it is charged to the card. */
   card?: string;
   chargedOn?: string;
+  /** Due on this day (today or before) and still owed, so it is counted on the first day ahead. */
+  dueOn?: string;
 }
 
 export interface ForecastDay {

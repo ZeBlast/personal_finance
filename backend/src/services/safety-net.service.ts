@@ -1,5 +1,12 @@
 import type { AppDb } from "../db/client.js";
-import { addMonths, firstOfMonth, isRealDate, lastOfMonth, monthOf } from "../utils/dates.js";
+import {
+  addMonths,
+  firstOfMonth,
+  isRealDate,
+  lastOfMonth,
+  localToday,
+  monthOf,
+} from "../utils/dates.js";
 import { AppError } from "../utils/errors.js";
 import { summarize } from "./analytics.service.js";
 import { briefCashAccounts, goalMoneyInCash } from "./brief.service.js";
@@ -44,7 +51,7 @@ export function runwayMonths(freeCashMinor: number, monthlyMinor: number): numbe
 const MONTHS_AVERAGED = 3;
 
 export function safetyNet(db: AppDb, options: { today?: string | undefined } = {}): SafetyNet {
-  const today = options.today ?? new Date().toISOString().slice(0, 10);
+  const today = options.today ?? localToday();
   if (!isRealDate(today)) throw new AppError(400, "invalid_date", "Use a real day.");
   const settings = getSettings(db);
 

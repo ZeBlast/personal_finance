@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { subscriptionReviews } from "../../../drizzle/schema.js";
 import type { AppDb } from "../db/client.js";
-import { addDays } from "../utils/dates.js";
+import { addDays, localToday } from "../utils/dates.js";
 import { AppError } from "../utils/errors.js";
 import { recurringReport, type RecurringSeries } from "./recurring.service.js";
 
@@ -100,7 +100,7 @@ export function subscriptionReview(
   options: { today?: string | undefined } = {},
 ): SubscriptionReview {
   const report = recurringReport(db, { today: options.today });
-  const today = options.today ?? new Date().toISOString().slice(0, 10);
+  const today = options.today ?? localToday();
   const reviews = new Map(
     db
       .select()

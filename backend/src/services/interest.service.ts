@@ -3,6 +3,7 @@ import { accountYields } from "../../../drizzle/schema.js";
 import type { AppDb } from "../db/client.js";
 import { AppError, notFound } from "../utils/errors.js";
 import { listAccounts } from "./account.service.js";
+import { localToday } from "../utils/dates.js";
 
 /**
  * What bank accounts earn in interest: the APY the user enters for an account (checking, savings,
@@ -85,7 +86,7 @@ function interestSince(db: AppDb, accountId: number, from: string, to: string): 
 export function accountInterest(
   db: AppDb,
   accountId: number,
-  today: string = new Date().toISOString().slice(0, 10),
+  today: string = localToday(),
 ): AccountInterest {
   const account = requireBankAccount(db, accountId);
   const apyBps = accountYieldsById(db).get(accountId) ?? null;

@@ -9,7 +9,7 @@ import {
   tspContributions,
 } from "../../../drizzle/schema.js";
 import type { AppDb } from "../db/client.js";
-import { addDays, isRealDate } from "../utils/dates.js";
+import { addDays, isRealDate, localDayOf, localToday } from "../utils/dates.js";
 import { AppError, notFound } from "../utils/errors.js";
 import { occurrences, type RepeatRule } from "../utils/recurrence.js";
 import {
@@ -436,7 +436,7 @@ export function createContribution(
     .values({ accountId, ...columnsOf(input), active: true, createdAt: now, updatedAt: now })
     .returning()
     .get();
-  return contributionDto(row, now.slice(0, 10));
+  return contributionDto(row, localDayOf(now));
 }
 
 function requireContribution(db: AppDb, id: number): ContributionRow {
@@ -459,7 +459,7 @@ export function updateContribution(
     .where(eq(tspContributions.id, id))
     .returning()
     .get();
-  return contributionDto(row, now.slice(0, 10));
+  return contributionDto(row, localDayOf(now));
 }
 
 /** Stops it, and removes it. What it already bought stays in the holdings and the activity. */
@@ -593,7 +593,7 @@ export function applyDueContributions(
   } = {},
 ): ApplyResult {
   const now = options.now ?? new Date().toISOString();
-  const today = options.today ?? now.slice(0, 10);
+  const today = options.today ?? localDayOf(now);
   const result: ApplyResult = { applied: 0, waiting: [] };
 
   for (const accountId of tspAccountIds(db, options.accountId)) {
@@ -755,7 +755,7 @@ export function refreshTspValues(
   } = {},
 ): number {
   const now = options.now ?? new Date().toISOString();
-  const today = options.today ?? now.slice(0, 10);
+  const today = options.today ?? localDayOf(now);
   let changed = 0;
   for (const accountId of tspAccountIds(db, options.accountId)) {
     const held = heldFunds(db, accountId);
@@ -834,11 +834,7 @@ export interface TspSettings {
   }>;
 }
 
-export function getTspSettings(
-  db: AppDb,
-  accountId: number,
-  today = new Date().toISOString().slice(0, 10),
-): TspSettings {
+export function getTspSettings(db: AppDb, accountId: number, today = localToday()): TspSettings {
   requireTspAccount(db, accountId);
   const allocations = getAllocations(db, accountId);
   const contributions = db

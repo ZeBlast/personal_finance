@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { fundPrices } from "../../../drizzle/schema.js";
 import type { AppDb } from "../db/client.js";
-import { addDays, isRealDate } from "../utils/dates.js";
+import { addDays, isRealDate, localToday } from "../utils/dates.js";
 import { AppError } from "../utils/errors.js";
 import { findKnownFund, TSP_FUNDS } from "./investment-funds.js";
 
@@ -379,7 +379,7 @@ export async function fetchFundPrices(
     fetcher?: Fetcher;
   },
 ): Promise<ImportSummary> {
-  const today = options.today ?? new Date().toISOString().slice(0, 10);
+  const today = options.today ?? localToday();
   const earliest = addDays(today, -MAX_HISTORY_DAYS);
   const nothing: ImportSummary = {
     days: 0,

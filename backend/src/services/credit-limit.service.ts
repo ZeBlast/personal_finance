@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, lte } from "drizzle-orm";
 import { accounts, creditLimitHistory } from "../../../drizzle/schema.js";
 import type { AppDb } from "../db/client.js";
-import { isRealDate } from "../utils/dates.js";
+import { isRealDate, localToday } from "../utils/dates.js";
 import { AppError, notFound } from "../utils/errors.js";
 
 export interface CreditLimitEntry {
@@ -26,7 +26,7 @@ export interface CreditLimitHistoryView {
 
 /** The current limit and every entry, as the API returns them. */
 export function creditLimitView(db: Reader, accountId: number): CreditLimitHistoryView {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localToday();
   const current = currentCreditLimit(db, accountId, today);
   return {
     current: current

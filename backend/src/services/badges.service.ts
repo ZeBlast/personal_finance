@@ -1,7 +1,7 @@
 import { and, eq, ne } from "drizzle-orm";
 import { plaidItems } from "../../../drizzle/schema.js";
 import type { AppDb } from "../db/client.js";
-import { addDays } from "../utils/dates.js";
+import { addDays, localToday } from "../utils/dates.js";
 import { renewalInbox } from "./renewal.service.js";
 import { duplicatePairs, reviewQueue, uncategorized } from "./review.service.js";
 import { getSettings } from "./settings.service.js";
@@ -25,7 +25,7 @@ export type Badges = Record<string, Badge>;
 /** Renewals this many days ahead count toward the badge. */
 const RENEWAL_DAYS = 7;
 
-export function navBadges(db: AppDb, today = new Date().toISOString().slice(0, 10)): Badges {
+export function navBadges(db: AppDb, today = localToday()): Badges {
   const out: Badges = {};
 
   const queue = reviewQueue(db, today).items.length;

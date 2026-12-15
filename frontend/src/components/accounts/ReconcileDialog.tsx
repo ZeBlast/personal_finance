@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import { api, errorMessage } from "../../api/client";
 import { useApi } from "../../hooks/useApi";
 import { formatMinor, parseMoneyToMinor } from "../../lib/money";
+import { today } from "../../lib/period";
 import {
   causeLines,
   unconfirmedNote,
@@ -36,8 +37,6 @@ export function reconcileVerdict(r: Reconciliation, currency = "USD"): string {
         : "a purchase may be missing here, or a deposit counted twice";
   return `The statement is ${by} ${higher ? "higher" : "lower"} than the app: ${hint}. Check the transactions near the closing day first.`;
 }
-
-const today = () => new Date().toISOString().slice(0, 10);
 
 export function ReconcileButton({ account }: { account: Account }) {
   const [open, setOpen] = useState(false);
