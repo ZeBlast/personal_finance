@@ -2,6 +2,7 @@ import type { AppDb } from "../db/client.js";
 import { AppError } from "../utils/errors.js";
 import { localToday } from "../utils/dates.js";
 import { listAccounts } from "./account.service.js";
+import { evaluate } from "./assistant-calc.js";
 import { buildChart, CHART_KINDS } from "./assistant-charts.js";
 import { fmtMoney, PERIOD_HELP, rangeOf, resolvePeriod } from "./assistant-periods.js";
 import type { AssistantChart, ResolvedPeriod, ToolContext } from "./assistant-types.js";
@@ -240,6 +241,21 @@ const TOOL_DEFINITIONS = [
   {
     type: "function" as const,
     function: {
+      name: "calculate",
+      description:
+        "Work out arithmetic exactly: numbers, + - * /, parentheses and % (20% is 0.2). Use it for any sum, difference, product or share not already worked out by another tool. No commas in numbers.",
+      parameters: {
+        type: "object",
+        properties: {
+          expression: { type: "string", description: "For example (2500 - 1800) * 12" },
+        },
+        required: ["expression"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
       name: "show_chart",
       description:
         "Show a chart under the answer, drawn by the app from the database. Use when the user asks to see, plot, chart or visualise something, or a breakdown over time would read better as a chart. Returns a short text version of what it shows.",
@@ -429,6 +445,12 @@ export function executeReadOnlyTool(
       });
     }
 
+    case "calculate": {
+      const expression = String(rawArgs.expression ?? "");
+      const result = Math.round(evaluate(expression) * 100) / 100;
+      return JSON.stringify({ expression, result });
+    }
+
     case "show_chart": {
       const { chart, summary } = buildChart(db, String(rawArgs.kind ?? ""), rawArgs.period);
       if (ctx.charts.length >= MAX_CHARTS) {
@@ -573,7 +595,7 @@ export async function chatWithLocalLlm(
     `Today is ${localToday()}. Primary currency is ${settings.currency}.`,
     `Answer clearly and concisely using only verified figures from the context or read-only tools. Never invent numbers or transactions.`,
     `For dates, pass a period such as last_month or this_year (or a month as YYYY-MM) instead of working out dates yourself. To compare two periods, call compare_spending and quote its differences instead of subtracting. Say which period each figure covers.`,
-    `When the user asks to see, plot, chart or visualise something, or a breakdown over time would read better as a chart, call show_chart. Never write chart data or text charts yourself. Format answers with markdown: short paragraphs, bold for key figures, tables for lists of figures.`,
+    `When the user asks to see, plot, chart or visualise something, or a breakdown over time would read better as a chart, call show_chart. Never write chart data or text charts yourself. Use calculate for any arithmetic not already done by a tool. Format answers with markdown: short paragraphs, bold for key figures, tables for lists of figures.`,
   ];
   if (settings.localLlmIncludeSummary) {
     systemParts.push(`Current financial overview:\n${buildFinancialSnapshot(db)}`);
