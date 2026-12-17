@@ -1,19 +1,22 @@
 import type { AppDb } from "../db/client.js";
-import { addDays, isRealDate, localToday } from "../utils/dates.js";
+import { addDays, addMonths, isRealDate, localToday, monthOf } from "../utils/dates.js";
 import { parseMoney } from "./assistant-calc.js";
 import { fmtMoney } from "./assistant-periods.js";
 import type { ToolContext } from "./assistant-types.js";
+import { debtOverview, type PayoffPlan, type Strategy } from "./debt.service.js";
 import { cashForecast } from "./forecast.service.js";
-import { listGoals } from "./goal.service.js";
+import { listGoals, type GoalDto } from "./goal.service.js";
 import { detectPaychecks } from "./paycheck.service.js";
 import type { Cadence } from "./recurring.service.js";
+import { safetyNet } from "./safety-net.service.js";
 import { previewAdjustments, type ScenarioAdjustment } from "./scenario.service.js";
 import { getSettings } from "./settings.service.js";
 import { subscriptionReview } from "./subscriptions.service.js";
 
 /**
  * The assistant's forward-looking tools: the cash forecast, what-ifs laid over it (never saved),
- * and the recurring charges and pay they rest on. Amounts from the model are in dollars.
+ * the recurring charges and pay they rest on, debt payoff, the safety net and goal projections.
+ * Amounts from the model are in dollars; every figure it gets back was worked out here.
  */
 
 const CADENCES: readonly Cadence[] = [
@@ -31,6 +34,21 @@ const MAX_EVENTS = 15;
 const MAX_RECURRING = 25;
 
 const currencyOf = (db: AppDb): string => getSettings(db).currency;
+
+/** A goal by its name (any case) or id, or an error naming the goals there are. */
+function findGoal(db: AppDb, value: unknown): GoalDto {
+  const goals = listGoals(db);
+  const wanted = String(value ?? "")
+    .trim()
+    .toLowerCase();
+  const goal = goals.find((g) => String(g.id) === wanted || g.name.toLowerCase() === wanted);
+  if (!goal) {
+    throw new Error(
+      `No goal "${String(value ?? "")}". Goals: ${goals.map((g) => g.name).join(", ") || "none"}.`,
+    );
+  }
+  return goal;
+}
 
 /** A whole number of days, kept between 7 and 90. */
 function daysArg(value: unknown, fallback: number): number {
@@ -133,16 +151,7 @@ function toAdjustment(
       };
     }
     case "goal_contribution": {
-      const goals = listGoals(db);
-      const wanted = String(c.goal ?? "")
-        .trim()
-        .toLowerCase();
-      const goal = goals.find((g) => String(g.id) === wanted || g.name.toLowerCase() === wanted);
-      if (!goal) {
-        throw new Error(
-          `No goal "${String(c.goal ?? "")}". Goals: ${goals.map((g) => g.name).join(", ") || "none"}.`,
-        );
-      }
+      const goal = findGoal(db, c.goal);
       return {
         name: goal.name,
         adjustment: {
@@ -233,5 +242,98 @@ export function recurringTool(db: AppDb): string {
     recurring,
     priceRises,
     paychecks,
+  });
+}
+
+/** Payoff time and interest for one plan, with the month the last debt is paid. */
+function planSummary(plan: PayoffPlan, currency: string, thisMonth: string) {
+  return {
+    months: plan.months ?? "never at these payments",
+    debtFreeMonth: plan.months === null ? null : addMonths(thisMonth, plan.months),
+    totalInterest: fmtMoney(plan.totalInterestMinor, currency),
+  };
+}
+
+/** Cards and loans, and how long paying them off takes with only the minimums and with extra. */
+export function debtsTool(db: AppDb, args: Record<string, unknown>): string {
+  const currency = currencyOf(db);
+  const extraDollars = args.extra_per_month === undefined ? 0 : parseMoney(args.extra_per_month);
+  if (extraDollars === null || extraDollars < 0) {
+    throw new Error(`"extra_per_month" must be an amount in dollars, such as 200.`);
+  }
+  const strategy: Strategy = args.strategy === "snowball" ? "snowball" : "avalanche";
+  const o = debtOverview(db, { extraMinor: Math.round(extraDollars * 100), strategy });
+  const thisMonth = monthOf(localToday());
+  const base = planSummary(o.minimumsOnly, currency, thisMonth);
+  const result: Record<string, unknown> = {
+    debts: o.debts.map((d) => ({
+      name: d.name,
+      balance: fmtMoney(d.balanceMinor, currency),
+      apr: d.aprBps === null ? "not entered" : Math.round(d.aprBps) / 100,
+      minimum: fmtMoney(d.minimumMinor, currency),
+    })),
+    strategy,
+    minimumsOnly: base,
+    leftOut: { missingRate: o.missingRate, paidInFull: o.paidInFull },
+  };
+  if (o.extraMinor > 0) {
+    result.extraPerMonth = fmtMoney(o.extraMinor, currency);
+    result.withExtra = planSummary(o.plan, currency, thisMonth);
+    result.interestSaved = fmtMoney(
+      o.minimumsOnly.totalInterestMinor - o.plan.totalInterestMinor,
+      currency,
+    );
+    result.monthsSaved =
+      o.minimumsOnly.months !== null && o.plan.months !== null
+        ? o.minimumsOnly.months - o.plan.months
+        : null;
+  }
+  return JSON.stringify(result);
+}
+
+/** How many months of usual spending the free cash covers. */
+export function safetyNetTool(db: AppDb): string {
+  const s = safetyNet(db);
+  return JSON.stringify({
+    cash: fmtMoney(s.cashMinor, s.currency),
+    heldForGoals: fmtMoney(s.reservedMinor, s.currency),
+    freeCash: fmtMoney(s.freeCashMinor, s.currency),
+    usualMonthlySpending: fmtMoney(s.monthlyMinor, s.currency),
+    monthsCovered: s.months ?? "no spending to cover",
+    basis:
+      s.basis === "essential"
+        ? "essential spending only, averaged over the last complete months"
+        : "all spending, averaged over the last complete months",
+  });
+}
+
+/** When a goal is reached at a monthly amount, and at the amount set aside for it now. */
+export function goalTool(db: AppDb, args: Record<string, unknown>): string {
+  const goal = findGoal(db, args.goal);
+  const currency = currencyOf(db);
+  if (goal.remainingMinor <= 0) {
+    return JSON.stringify({
+      goal: goal.name,
+      reached: true,
+      saved: fmtMoney(goal.currentMinor, currency),
+    });
+  }
+  const monthlyMinor = centsOf(args.monthly, "monthly");
+  const thisMonth = monthOf(localToday());
+  const at = (perMonth: number) => {
+    const months = Math.ceil(goal.remainingMinor / perMonth);
+    return { months, reached: addMonths(thisMonth, months) };
+  };
+  return JSON.stringify({
+    goal: goal.name,
+    target: fmtMoney(goal.targetMinor, currency),
+    saved: fmtMoney(goal.currentMinor, currency),
+    remaining: fmtMoney(goal.remainingMinor, currency),
+    targetDate: goal.targetDate,
+    atMonthly: at(monthlyMinor),
+    atCurrentPace:
+      goal.forecast && goal.forecast.monthlyMinor > 0
+        ? at(goal.forecast.monthlyMinor)
+        : "no monthly amount set",
   });
 }

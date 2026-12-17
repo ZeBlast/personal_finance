@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it, vi } from "vitest";
-import { forecastTool, recurringTool, whatIfTool } from "./services/assistant-planning.js";
+import {
+  debtsTool,
+  forecastTool,
+  goalTool,
+  recurringTool,
+  safetyNetTool,
+  whatIfTool,
+} from "./services/assistant-planning.js";
 import type { ToolContext } from "./services/assistant-types.js";
 import { makeTestApp } from "./test-helpers.js";
 
@@ -163,3 +170,113 @@ describe("assistant planning tools", () => {
 function endChangeOf(out: { endChange: string }): string {
   return out.endChange.replace(/^\+/, "");
 }
+
+describe("assistant debt, safety net and goal tools", () => {
+  const cleanups: Array<() => void> = [];
+  afterEach(() => {
+    while (cleanups.length > 0) cleanups.pop()!();
+  });
+
+  function onDec16() {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 16, 12, 0, 0));
+    cleanups.push(() => vi.useRealTimers());
+    const t = makeTestApp();
+    cleanups.push(t.cleanup);
+    return t;
+  }
+
+  async function card(t: ReturnType<typeof makeTestApp>, name: string, owedMinor: number) {
+    const id = (
+      await t
+        .call("post", "/api/accounts/manual")
+        .send({ name, kind: "credit_card", openingBalanceMinor: owedMinor })
+        .expect(201)
+    ).body.id as number;
+    await t.call("put", `/api/accounts/${id}/payment-plan`).send({ kind: "minimum" }).expect(200);
+    return id;
+  }
+
+  it("debt payoff with extra saves interest", async () => {
+    const t = onDec16();
+    const visa = await card(t, "Visa", 300_000);
+    await t
+      .call("put", `/api/debt/${visa}`)
+      .send({ aprBps: 2400, minimumMinor: 9_000 })
+      .expect(200);
+    const out = JSON.parse(debtsTool(t.db, { extra_per_month: 200 })) as {
+      debts: Array<{ name: string; apr: string | number }>;
+      minimumsOnly: { months: number };
+      withExtra: { months: number };
+      interestSaved: string;
+    };
+    assert.equal(out.debts[0]!.apr, 24);
+    assert.ok(out.withExtra.months < out.minimumsOnly.months);
+    assert.notEqual(out.interestSaved, "0.00 USD");
+  });
+
+  it("a debt without a rate is left out", async () => {
+    const t = onDec16();
+    const visa = await card(t, "Visa", 300_000);
+    await t
+      .call("put", `/api/debt/${visa}`)
+      .send({ aprBps: 2400, minimumMinor: 9_000 })
+      .expect(200);
+    await card(t, "Store card", 50_000);
+    const out = JSON.parse(debtsTool(t.db, {})) as {
+      debts: Array<{ name: string; apr: string | number }>;
+      leftOut: { missingRate: string[] };
+      withExtra?: unknown;
+    };
+    assert.deepEqual(out.leftOut.missingRate, ["Store card"]);
+    assert.equal(out.debts.find((d) => d.name === "Store card")!.apr, "not entered");
+    assert.equal(out.withExtra, undefined);
+  });
+
+  it("safety net counts the months free cash covers", async () => {
+    const t = onDec16();
+    const savings = (
+      await t
+        .call("post", "/api/accounts/manual")
+        .send({ name: "Savings", kind: "savings" })
+        .expect(201)
+    ).body.id as number;
+    const add = (date: string, amountMinor: number, direction: "in" | "out") =>
+      t
+        .call("post", "/api/transactions")
+        .send({ accountId: savings, date, merchant: "x", amountMinor, direction })
+        .expect(201);
+    await add("2026-08-01", 1_200_000, "in");
+    for (const m of ["09", "10", "11"]) await add(`2026-${m}-05`, 200_000, "out");
+    const out = JSON.parse(safetyNetTool(t.db)) as { freeCash: string; monthsCovered: number };
+    assert.equal(out.freeCash, "6000.00 USD");
+    assert.equal(out.monthsCovered, 3);
+  });
+
+  it("projects when a goal is reached", async () => {
+    const t = onDec16();
+    await t
+      .call("post", "/api/goals")
+      .send({
+        name: "Car",
+        targetMinor: 500_000,
+        savedMinor: 100_000,
+        forecast: { monthlyMinor: 25_000, day: 1 },
+      })
+      .expect(201);
+    const out = JSON.parse(goalTool(t.db, { goal: "car", monthly: 500 })) as {
+      remaining: string;
+      atMonthly: { months: number; reached: string };
+      atCurrentPace: { months: number; reached: string } | string;
+    };
+    assert.equal(out.remaining, "4000.00 USD");
+    assert.deepEqual(out.atMonthly, { months: 8, reached: "2027-08" });
+    assert.deepEqual(out.atCurrentPace, { months: 16, reached: "2028-04" });
+  });
+
+  it("an unknown goal is an error naming the goals", async () => {
+    const t = onDec16();
+    await t.call("post", "/api/goals").send({ name: "Car", targetMinor: 500_000 }).expect(201);
+    assert.throws(() => goalTool(t.db, { goal: "Boat", monthly: 100 }), /Car/);
+  });
+});

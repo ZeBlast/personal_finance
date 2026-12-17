@@ -7,7 +7,14 @@ import { buildChart, CHART_KINDS } from "./assistant-charts.js";
 import { fmtMoney, PERIOD_HELP, rangeOf, resolvePeriod } from "./assistant-periods.js";
 import type { AssistantChart, ResolvedPeriod, ToolContext } from "./assistant-types.js";
 import { overview, summarize } from "./analytics.service.js";
-import { forecastTool, recurringTool, whatIfTool } from "./assistant-planning.js";
+import {
+  debtsTool,
+  forecastTool,
+  goalTool,
+  recurringTool,
+  safetyNetTool,
+  whatIfTool,
+} from "./assistant-planning.js";
 import { budgetMonth } from "./budget.service.js";
 import { listGoals } from "./goal.service.js";
 import { getSettings, isLoopbackHttpUrl } from "./settings.service.js";
@@ -384,6 +391,53 @@ const TOOL_DEFINITIONS = [
       parameters: { type: "object", properties: {}, additionalProperties: false },
     },
   },
+  {
+    type: "function" as const,
+    function: {
+      name: "get_debts",
+      description:
+        "List cards and loans with balance, APR and minimum, and how long payoff takes and the interest paid with only minimums and with an extra monthly payment.",
+      parameters: {
+        type: "object",
+        properties: {
+          extra_per_month: { type: "number", description: "Extra dollars paid each month" },
+          strategy: {
+            type: "string",
+            enum: ["avalanche", "snowball"],
+            description:
+              "avalanche: highest rate first (default); snowball: smallest balance first",
+          },
+        },
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "get_safety_net",
+      description:
+        "How many months of usual spending the free cash (cash not held for goals) would cover.",
+      parameters: { type: "object", properties: {}, additionalProperties: false },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "project_goal",
+      description:
+        "When a savings goal would be reached by saving a monthly amount, and at the amount set aside for it now.",
+      parameters: {
+        type: "object",
+        properties: {
+          goal: { type: "string", description: "Goal name" },
+          monthly: { type: "number", description: "Dollars saved each month" },
+        },
+        required: ["goal", "monthly"],
+        additionalProperties: false,
+      },
+    },
+  },
 ];
 
 /**
@@ -613,6 +667,15 @@ export function executeReadOnlyTool(
     case "get_recurring":
       return recurringTool(db);
 
+    case "get_debts":
+      return debtsTool(db, rawArgs);
+
+    case "get_safety_net":
+      return safetyNetTool(db);
+
+    case "project_goal":
+      return goalTool(db, rawArgs);
+
     default:
       return JSON.stringify({ error: `Unknown tool: ${name}` });
   }
@@ -678,6 +741,7 @@ export async function chatWithLocalLlm(
     `Answer clearly and concisely using only verified figures from the context or read-only tools. Never invent numbers or transactions.`,
     `For dates, pass a period such as last_month or this_year (or a month as YYYY-MM) instead of working out dates yourself. To compare two periods, call compare_spending and quote its differences instead of subtracting. Say which period each figure covers.`,
     `When the user asks to see, plot, chart or visualise something, or a breakdown over time would read better as a chart, call show_chart. Never write chart data or text charts yourself. Use calculate for any arithmetic not already done by a tool. Format answers with markdown: short paragraphs, bold for key figures, tables for lists of figures.`,
+    `For 'can I afford', 'what if' and 'when will I' questions, use the forecast, what-if, debt, safety-net and goal tools, and say which assumptions a projection makes.`,
   ];
   if (settings.localLlmIncludeSummary) {
     systemParts.push(`Current financial overview:\n${buildFinancialSnapshot(db)}`);
