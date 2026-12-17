@@ -64,10 +64,19 @@ export interface LocalModelDiscovery {
   error?: string;
 }
 
+/** A date range an assistant answer looked at ("last month": 2026-11-01 to 2026-11-30). */
+export interface LocalLlmPeriod {
+  from: string;
+  to: string;
+  label: string;
+}
+
 export interface LocalLlmChatResponse {
   reply: string;
   model: string;
   toolsUsed: string[];
+  /** The date ranges behind the answer (missing from an older backend). */
+  periods?: LocalLlmPeriod[];
 }
 
 export interface PlaidStatus {

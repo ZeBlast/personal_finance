@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
-import { afterEach, describe, it } from "vitest";
-import { chatWithLocalLlm, listLocalModels, type FetchLike } from "./services/local-llm.service.js";
+import { afterEach, describe, it, vi } from "vitest";
+import {
+  chatWithLocalLlm,
+  listLocalModels,
+  resolvePeriod,
+  type FetchLike,
+} from "./services/local-llm.service.js";
 import { isLoopbackHttpUrl, updateSettings } from "./services/settings.service.js";
 import { makeTestApp } from "./test-helpers.js";
 
@@ -230,6 +235,167 @@ describe("local LLM integration", () => {
     assert.ok(history.length < turns.length);
     const chars = history.reduce((n, m) => n + m.content.length, 0);
     assert.ok(chars <= 24_000, `history was ${chars} characters`);
+  });
+
+  it("turns named periods into exact dates, so the model never works out a calendar", () => {
+    const today = "2026-12-16";
+    assert.deepEqual(resolvePeriod("this_month", today), {
+      from: "2026-12-01",
+      to: "2026-12-16",
+      label: "this month so far",
+    });
+    assert.deepEqual(resolvePeriod("last_month", today), {
+      from: "2026-11-01",
+      to: "2026-11-30",
+      label: "last month",
+    });
+    assert.deepEqual(resolvePeriod("last_30_days", today), {
+      from: "2026-11-17",
+      to: "2026-12-16",
+      label: "the last 30 days",
+    });
+    assert.deepEqual(resolvePeriod("last_90_days", today), {
+      from: "2026-09-18",
+      to: "2026-12-16",
+      label: "the last 90 days",
+    });
+    assert.deepEqual(resolvePeriod("this_year", today), {
+      from: "2026-01-01",
+      to: "2026-12-16",
+      label: "this year so far",
+    });
+    assert.deepEqual(resolvePeriod("last_year", today), {
+      from: "2025-01-01",
+      to: "2025-12-31",
+      label: "last year",
+    });
+    // Across a year boundary.
+    assert.deepEqual(resolvePeriod("last_month", "2027-01-05"), {
+      from: "2026-12-01",
+      to: "2026-12-31",
+      label: "last month",
+    });
+    assert.equal(resolvePeriod("next_week", today), null);
+  });
+
+  describe("on a fixed day, with spending in two months", () => {
+    // Local noon, so the local date is the 16th wherever the tests run.
+    const now = new Date(2026, 11, 16, 12, 0, 0);
+
+    async function twoMonths() {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(now);
+      cleanups.push(() => vi.useRealTimers());
+      const t = makeTestApp();
+      cleanups.push(t.cleanup);
+      const checking = (
+        await t.call("post", "/api/accounts/manual").send({ name: "Checking", kind: "checking" })
+      ).body.id as number;
+      const food = (await t.call("post", "/api/categories").send({ name: "Food" }).expect(201)).body
+        .id as number;
+      const spend = (date: string, merchant: string, amountMinor: number) =>
+        t
+          .call("post", "/api/transactions")
+          .send({
+            accountId: checking,
+            date,
+            merchant,
+            amountMinor,
+            direction: "out",
+            categoryId: food,
+          })
+          .expect(201);
+      await spend("2026-11-10", "Market", 10_000);
+      await spend("2026-12-05", "Market", 4_000);
+      updateSettings(t.db, { localLlmEnabled: true, localLlmModel: "gpt-oss-20b" });
+      return t;
+    }
+
+    /** A model that makes one tool call, then answers; returns what the tool said. */
+    function oneToolCall(name: string, args: Record<string, unknown>) {
+      const seen = { toolContent: "" };
+      let calls = 0;
+      const fetchImpl: FetchLike = async (_input, init) => {
+        calls += 1;
+        if (calls === 1) {
+          return reply({
+            tool_calls: [
+              { id: "c1", type: "function", function: { name, arguments: JSON.stringify(args) } },
+            ],
+          });
+        }
+        const body = JSON.parse(String(init?.body)) as {
+          messages: Array<{ role: string; content: string }>;
+        };
+        seen.toolContent = body.messages.find((m) => m.role === "tool")?.content ?? "";
+        return reply({ content: "Done." });
+      };
+      return { fetchImpl, seen };
+    }
+
+    it("summarizes a named period and reports the dates it used", async () => {
+      const t = await twoMonths();
+      const { fetchImpl, seen } = oneToolCall("get_spending_summary", {
+        period: "last_month",
+        groupBy: "category",
+      });
+      const result = await chatWithLocalLlm(
+        t.db,
+        [{ role: "user", content: "What did I spend last month?" }],
+        fetchImpl,
+      );
+      const tool = JSON.parse(seen.toolContent) as {
+        from: string;
+        to: string;
+        totals: { spending: string };
+      };
+      assert.equal(tool.from, "2026-11-01");
+      assert.equal(tool.to, "2026-11-30");
+      assert.equal(tool.totals.spending, "100.00 USD");
+      assert.deepEqual(result.periods, [
+        { from: "2026-11-01", to: "2026-11-30", label: "last month" },
+      ]);
+    });
+
+    it("compares two periods with the difference worked out by the app", async () => {
+      const t = await twoMonths();
+      const { fetchImpl, seen } = oneToolCall("compare_spending", {
+        current: "this_month",
+        previous: "last_month",
+      });
+      const result = await chatWithLocalLlm(
+        t.db,
+        [{ role: "user", content: "Am I spending less than last month?" }],
+        fetchImpl,
+      );
+      const tool = JSON.parse(seen.toolContent) as {
+        current: { from: string; to: string; spending: string };
+        previous: { from: string; to: string; spending: string };
+        spendingChange: string;
+        note?: string;
+        rows: Array<{ label: string; current: string; previous: string; change: string }>;
+      };
+      assert.deepEqual(
+        [tool.current.from, tool.current.to, tool.current.spending],
+        ["2026-12-01", "2026-12-16", "40.00 USD"],
+      );
+      assert.deepEqual(
+        [tool.previous.from, tool.previous.to, tool.previous.spending],
+        ["2026-11-01", "2026-11-30", "100.00 USD"],
+      );
+      assert.equal(tool.spendingChange, "-60.00 USD");
+      assert.match(tool.note ?? "", /not over/);
+      assert.deepEqual(tool.rows[0], {
+        label: "Food",
+        current: "40.00 USD",
+        previous: "100.00 USD",
+        change: "-60.00 USD",
+      });
+      assert.deepEqual(
+        result.periods.map((p) => p.label),
+        ["this month so far", "last month"],
+      );
+    });
   });
 });
 

@@ -2,13 +2,15 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Bot, Lock, Send, Trash2, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { api, errorMessage } from "../../api/client";
-import type { LocalLlmChatResponse } from "../../types/api";
+import { formatDay } from "../../lib/time";
+import type { LocalLlmChatResponse, LocalLlmPeriod } from "../../types/api";
 import { buttonClass, primaryClass } from "../common/styles";
 
 interface ChatMessage {
   role: "user" | "assistant";
   content: string;
   toolsUsed?: string[];
+  periods?: LocalLlmPeriod[];
 }
 
 const STARTER_PROMPTS = [
@@ -45,7 +47,7 @@ export function LocalAiDrawer({
   }, [open, onClose]);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth" });
+    endRef.current?.scrollIntoView?.({ behavior: "smooth" });
   }, [messages, sending]);
 
   if (!open) return null;
@@ -69,7 +71,7 @@ export function LocalAiDrawer({
       });
       setMessages([
         ...nextMessages,
-        { role: "assistant", content: res.reply, toolsUsed: res.toolsUsed },
+        { role: "assistant", content: res.reply, toolsUsed: res.toolsUsed, periods: res.periods },
       ]);
     } catch (e) {
       setError(errorMessage(e, "Could not get a response from the local model."));
@@ -176,6 +178,15 @@ export function LocalAiDrawer({
               >
                 {m.content}
               </div>
+              {/* The exact dates behind the answer: a wrong range is the likeliest mistake. */}
+              {m.periods?.map((p) => (
+                <span
+                  key={`${p.from}|${p.to}`}
+                  className="mt-1 text-xs text-slate-600 dark:text-slate-300"
+                >
+                  Covers {p.label}: {formatDay(p.from)} – {formatDay(p.to)}
+                </span>
+              ))}
               {m.toolsUsed && m.toolsUsed.length > 0 && (
                 <span className="mt-1 text-[10px] text-slate-400">
                   Checked: {m.toolsUsed.join(", ")}
@@ -184,12 +195,13 @@ export function LocalAiDrawer({
             </div>
           ))}
 
-          {sending && (
-            <div className="text-xs text-slate-500 italic">Thinking locally...</div>
-          )}
+          {sending && <div className="text-xs text-slate-500 italic">Thinking locally...</div>}
 
           {error && (
-            <p role="alert" className="rounded bg-red-50 p-2 text-xs text-red-600 dark:bg-red-950/40">
+            <p
+              role="alert"
+              className="rounded bg-red-50 p-2 text-xs text-red-600 dark:bg-red-950/40"
+            >
               {error}
             </p>
           )}
@@ -206,6 +218,7 @@ export function LocalAiDrawer({
             value={draft}
             disabled={!model || sending}
             onChange={(e) => setDraft(e.target.value)}
+            aria-label="Your question"
             placeholder={model ? "Ask about your finances..." : "Select a model in Settings"}
             className="min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm dark:border-slate-600 dark:bg-slate-800"
           />

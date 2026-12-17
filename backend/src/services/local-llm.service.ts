@@ -1,6 +1,14 @@
 import type { AppDb } from "../db/client.js";
 import { AppError } from "../utils/errors.js";
-import { localToday } from "../utils/dates.js";
+import {
+  addDays,
+  addMonths,
+  firstOfMonth,
+  isRealMonth,
+  lastOfMonth,
+  localToday,
+  monthOf,
+} from "../utils/dates.js";
 import { listAccounts } from "./account.service.js";
 import { overview, summarize } from "./analytics.service.js";
 import { budgetMonth } from "./budget.service.js";
@@ -22,10 +30,87 @@ export interface ChatTurn {
   content: string;
 }
 
+/** A date range a lookup used, with how to say it ("last month"). */
+export interface ResolvedPeriod {
+  from: string;
+  to: string;
+  label: string;
+}
+
 export interface ChatResult {
   reply: string;
   model: string;
   toolsUsed: string[];
+  /** The date ranges the answer's lookups used, so the chat can show which period it covers. */
+  periods: ResolvedPeriod[];
+}
+
+/** The periods a tool accepts by name; a month written YYYY-MM is accepted too. */
+const PERIOD_NAMES = [
+  "this_month",
+  "last_month",
+  "last_30_days",
+  "last_90_days",
+  "this_year",
+  "last_year",
+] as const;
+
+const PERIOD_HELP = `A period by name (${PERIOD_NAMES.join(", ")}) or a month written YYYY-MM.`;
+
+/**
+ * The exact dates of a named period, worked out from today here rather than by the model: small
+ * models often get "last month" wrong, and a wrong range gives a confident, wrong total. A period
+ * that has not ended yet runs to today and says "so far". Anything else is null.
+ */
+export function resolvePeriod(name: unknown, today: string = localToday()): ResolvedPeriod | null {
+  const month = monthOf(today);
+  const year = Number(today.slice(0, 4));
+  switch (name) {
+    case "this_month":
+      return { from: firstOfMonth(month), to: today, label: "this month so far" };
+    case "last_month": {
+      const last = addMonths(month, -1);
+      return { from: firstOfMonth(last), to: lastOfMonth(last), label: "last month" };
+    }
+    case "last_30_days":
+      return { from: addDays(today, -29), to: today, label: "the last 30 days" };
+    case "last_90_days":
+      return { from: addDays(today, -89), to: today, label: "the last 90 days" };
+    case "this_year":
+      return { from: `${year}-01-01`, to: today, label: "this year so far" };
+    case "last_year":
+      return { from: `${year - 1}-01-01`, to: `${year - 1}-12-31`, label: "last year" };
+  }
+  if (typeof name === "string" && isRealMonth(name) && name <= month) {
+    const [y, m] = name.split("-").map(Number) as [number, number];
+    const label = new Date(y, m - 1, 1).toLocaleString("en-US", { month: "long", year: "numeric" });
+    return name === month
+      ? { from: firstOfMonth(name), to: today, label: `${label} so far` }
+      : { from: firstOfMonth(name), to: lastOfMonth(name), label };
+  }
+  return null;
+}
+
+/**
+ * The range a tool call asked for: a `period` (preferred), else `from`/`to` dates as given (the
+ * app's own check turns a bad one into an error the model can correct), else `fallback`.
+ */
+function rangeOf(
+  args: Record<string, unknown>,
+  fallback: ResolvedPeriod | null,
+): ResolvedPeriod | null {
+  if (args.period !== undefined) {
+    const named = resolvePeriod(args.period);
+    if (named) return named;
+    throw new Error(`Unknown period "${String(args.period)}". ${PERIOD_HELP}`);
+  }
+  if (typeof args.from === "string" || typeof args.to === "string") {
+    const today = localToday();
+    const from = typeof args.from === "string" ? args.from : (fallback?.from ?? today);
+    const to = typeof args.to === "string" ? args.to : today;
+    return { from, to, label: `${from} to ${to}` };
+  }
+  return fallback;
 }
 
 interface OpenAiToolCall {
@@ -193,19 +278,41 @@ const TOOL_DEFINITIONS = [
     function: {
       name: "get_spending_summary",
       description:
-        "Get spending and income totals for a date range, grouped by category, merchant, month, or account.",
+        "Get spending and income totals for one period, grouped by category, merchant, month, or account. Prefer `period`; use from/to only for dates no period covers.",
       parameters: {
         type: "object",
         properties: {
-          from: { type: "string", description: "Start date YYYY-MM-DD" },
-          to: { type: "string", description: "End date YYYY-MM-DD" },
+          period: { type: "string", description: PERIOD_HELP },
+          from: { type: "string", description: "Start date YYYY-MM-DD (only without period)" },
+          to: { type: "string", description: "End date YYYY-MM-DD (only without period)" },
           groupBy: {
             type: "string",
             enum: ["category", "merchant", "month", "account"],
             description: "How to group results",
           },
         },
-        required: ["from", "to", "groupBy"],
+        required: ["groupBy"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "compare_spending",
+      description:
+        "Compare spending and income between two periods (for example this month against last month), with the differences already worked out. Use this for any 'more or less than' question instead of subtracting yourself.",
+      parameters: {
+        type: "object",
+        properties: {
+          current: { type: "string", description: `The later period. ${PERIOD_HELP}` },
+          previous: { type: "string", description: `The earlier period. ${PERIOD_HELP}` },
+          groupBy: {
+            type: "string",
+            enum: ["category", "merchant", "account"],
+            description: "How to break the difference down (default category)",
+          },
+        },
+        required: ["current", "previous"],
       },
     },
   },
@@ -213,13 +320,15 @@ const TOOL_DEFINITIONS = [
     type: "function" as const,
     function: {
       name: "search_transactions",
-      description: "Search individual transactions by keyword, merchant, or date range.",
+      description:
+        "Search individual transactions by keyword or merchant, optionally in one period.",
       parameters: {
         type: "object",
         properties: {
           q: { type: "string", description: "Search text (merchant, description, or amount)" },
-          from: { type: "string", description: "Start date YYYY-MM-DD" },
-          to: { type: "string", description: "End date YYYY-MM-DD" },
+          period: { type: "string", description: PERIOD_HELP },
+          from: { type: "string", description: "Start date YYYY-MM-DD (only without period)" },
+          to: { type: "string", description: "End date YYYY-MM-DD (only without period)" },
           limit: { type: "number", description: "Max rows to return (1-30, default 15)" },
         },
       },
@@ -248,41 +357,51 @@ const TOOL_DEFINITIONS = [
   },
 ];
 
-/** Executes one read-only financial tool call against the local database. */
+/**
+ * Executes one read-only financial tool call against the local database. The date ranges it looks
+ * at are added to `periods`, for the chat to show.
+ */
 export function executeReadOnlyTool(
   db: AppDb,
   name: string,
   rawArgs: Record<string, unknown>,
+  periods: ResolvedPeriod[] = [],
 ): string {
   const settings = getSettings(db);
   const currency = settings.currency;
   const env = settings.plaidEnvironment;
+  const totalsFor = (
+    range: ResolvedPeriod,
+    groupBy: "category" | "merchant" | "month" | "account",
+  ) =>
+    summarize(db, {
+      from: range.from,
+      to: range.to,
+      groupBy,
+      includeTransfers: false,
+      includePending: true,
+      fill: false,
+      environment: env,
+    });
 
   switch (name) {
     case "get_accounts_and_net_worth":
       return buildFinancialSnapshot(db);
 
     case "get_spending_summary": {
-      const today = localToday();
-      const from = typeof rawArgs.from === "string" ? rawArgs.from : `${today.slice(0, 7)}-01`;
-      const to = typeof rawArgs.to === "string" ? rawArgs.to : today;
+      const range = rangeOf(rawArgs, resolvePeriod("this_month"))!;
+      const { from, to } = range;
       const groupBy =
         rawArgs.groupBy === "merchant" ||
         rawArgs.groupBy === "month" ||
         rawArgs.groupBy === "account"
           ? rawArgs.groupBy
           : "category";
-      const result = summarize(db, {
-        from,
-        to,
-        groupBy,
-        includeTransfers: false,
-        includePending: true,
-        fill: false,
-        environment: env,
-      });
+      const result = totalsFor(range, groupBy);
+      periods.push(range);
+      // The biggest movements first, money in or out, so an income question finds its rows too.
       const rows = [...result.rows]
-        .sort((a, b) => b.spendingMinor - a.spendingMinor)
+        .sort((a, b) => b.spendingMinor + b.incomeMinor - (a.spendingMinor + a.incomeMinor))
         .slice(0, 25)
         .map((r) => ({
           label: r.label,
@@ -293,6 +412,7 @@ export function executeReadOnlyTool(
       return JSON.stringify({
         from,
         to,
+        period: range.label,
         groupBy,
         totals: {
           spending: fmtMoney(result.totals.spendingMinor, currency),
@@ -303,21 +423,90 @@ export function executeReadOnlyTool(
       });
     }
 
+    case "compare_spending": {
+      const current = resolvePeriod(rawArgs.current);
+      const previous = resolvePeriod(rawArgs.previous);
+      if (!current || !previous) {
+        throw new Error(`Both current and previous must be periods. ${PERIOD_HELP}`);
+      }
+      const groupBy =
+        rawArgs.groupBy === "merchant" || rawArgs.groupBy === "account"
+          ? rawArgs.groupBy
+          : "category";
+      const now = totalsFor(current, groupBy);
+      const then = totalsFor(previous, groupBy);
+      periods.push(current, previous);
+
+      const byLabel = new Map<string, { current: number; previous: number }>();
+      for (const r of now.rows) byLabel.set(r.label, { current: r.spendingMinor, previous: 0 });
+      for (const r of then.rows) {
+        const row = byLabel.get(r.label) ?? { current: 0, previous: 0 };
+        row.previous = r.spendingMinor;
+        byLabel.set(r.label, row);
+      }
+      // The biggest changes first, up or down.
+      const rows = [...byLabel]
+        .map(([label, v]) => ({ label, ...v, change: v.current - v.previous }))
+        .filter((r) => r.current !== 0 || r.previous !== 0)
+        .sort((a, b) => Math.abs(b.change) - Math.abs(a.change))
+        .slice(0, 20)
+        .map((r) => ({
+          label: r.label,
+          current: fmtMoney(r.current, currency),
+          previous: fmtMoney(r.previous, currency),
+          change: fmtMoney(r.change, currency),
+        }));
+
+      const days = (p: ResolvedPeriod) =>
+        Math.round((Date.parse(p.to) - Date.parse(p.from)) / 86_400_000) + 1;
+      // "Less than last month" halfway through the month usually just means "not over yet".
+      const unfinished = current.label.endsWith("so far");
+      return JSON.stringify({
+        current: {
+          period: current.label,
+          from: current.from,
+          to: current.to,
+          days: days(current),
+          spending: fmtMoney(now.totals.spendingMinor, currency),
+          income: fmtMoney(now.totals.incomeMinor, currency),
+        },
+        previous: {
+          period: previous.label,
+          from: previous.from,
+          to: previous.to,
+          days: days(previous),
+          spending: fmtMoney(then.totals.spendingMinor, currency),
+          income: fmtMoney(then.totals.incomeMinor, currency),
+        },
+        spendingChange: fmtMoney(now.totals.spendingMinor - then.totals.spendingMinor, currency),
+        incomeChange: fmtMoney(now.totals.incomeMinor - then.totals.incomeMinor, currency),
+        ...(unfinished
+          ? {
+              note: `${current.label} is not over yet (${days(current)} days against ${days(previous)}), so its totals will still grow. Say so when comparing.`,
+            }
+          : {}),
+        rows,
+      });
+    }
+
     case "search_transactions": {
       const limit =
         typeof rawArgs.limit === "number" && Number.isFinite(rawArgs.limit)
           ? Math.max(1, Math.min(30, Math.floor(rawArgs.limit)))
           : 15;
+      const range = rangeOf(rawArgs, null);
+      if (range) periods.push(range);
       const result = listTransactions(db, {
         environment: env,
         q: typeof rawArgs.q === "string" ? rawArgs.q : undefined,
-        from: typeof rawArgs.from === "string" ? rawArgs.from : undefined,
-        to: typeof rawArgs.to === "string" ? rawArgs.to : undefined,
+        from: range?.from,
+        to: range?.to,
         page: 1,
         pageSize: limit,
         sort: "date_desc",
       });
       return JSON.stringify({
+        ...(range ? { from: range.from, to: range.to, period: range.label } : {}),
         totalMatching: result.total,
         showing: result.items.length,
         transactions: result.items.map((t) => ({
@@ -430,6 +619,7 @@ export async function chatWithLocalLlm(
     `You are a private, local personal-finance assistant running on the user's own computer.`,
     `Today is ${localToday()}. Primary currency is ${settings.currency}.`,
     `Answer clearly and concisely using only verified figures from the context or read-only tools. Never invent numbers or transactions.`,
+    `For dates, pass a period such as last_month or this_year (or a month as YYYY-MM) instead of working out dates yourself. To compare two periods, call compare_spending and quote its differences instead of subtracting. Say which period each figure covers.`,
   ];
   if (settings.localLlmIncludeSummary) {
     systemParts.push(`Current financial overview:\n${buildFinancialSnapshot(db)}`);
@@ -441,6 +631,7 @@ export async function chatWithLocalLlm(
   ];
 
   const toolsUsed: string[] = [];
+  const periods: ResolvedPeriod[] = [];
   let useTools = true;
 
   for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
@@ -476,6 +667,7 @@ export async function chatWithLocalLlm(
         reply: (msg?.content ?? "").trim() || "(No response from local model.)",
         model,
         toolsUsed: [...new Set(toolsUsed)],
+        periods: distinctPeriods(periods),
       };
     }
 
@@ -499,7 +691,7 @@ export async function chatWithLocalLlm(
       toolsUsed.push(name);
       let result: string;
       try {
-        result = executeReadOnlyTool(db, name, parsedArgs);
+        result = executeReadOnlyTool(db, name, parsedArgs, periods);
       } catch (err) {
         // A bad argument (often a date in words) goes back to the model to correct, rather than
         // ending the conversation with a server error.
@@ -522,5 +714,17 @@ export async function chatWithLocalLlm(
       "I needed too many data lookups to finish that question. Try asking something more specific.",
     model,
     toolsUsed: [...new Set(toolsUsed)],
+    periods: distinctPeriods(periods),
   };
+}
+
+/** Each range once, in the order first used. */
+function distinctPeriods(periods: ResolvedPeriod[]): ResolvedPeriod[] {
+  const seen = new Set<string>();
+  return periods.filter((p) => {
+    const key = `${p.from}|${p.to}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
