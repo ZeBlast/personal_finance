@@ -278,6 +278,46 @@ describe("local LLM integration", () => {
     assert.equal(resolvePeriod("next_week", today), null);
   });
 
+  it("a plain reply has no charts", async () => {
+    const t = makeTestApp();
+    cleanups.push(t.cleanup);
+    updateSettings(t.db, { localLlmEnabled: true, localLlmModel: "gpt-oss-20b" });
+    const result = await chatWithLocalLlm(t.db, [{ role: "user", content: "Hi" }], async () =>
+      reply({ content: "Hello." }),
+    );
+    assert.deepEqual(result.charts, []);
+  });
+
+  it("allows up to 8 tool rounds", async () => {
+    const t = makeTestApp();
+    cleanups.push(t.cleanup);
+    updateSettings(t.db, { localLlmEnabled: true, localLlmModel: "gpt-oss-20b" });
+    const goalsCall = () =>
+      reply({
+        tool_calls: [
+          { id: "g", type: "function", function: { name: "get_goals", arguments: "{}" } },
+        ],
+      });
+
+    // Seven lookups, then an answer: within the limit.
+    let calls = 0;
+    const answersAfterSeven = await chatWithLocalLlm(
+      t.db,
+      [{ role: "user", content: "Goals?" }],
+      async () => (++calls <= 7 ? goalsCall() : reply({ content: "Here are your goals." })),
+    );
+    assert.equal(answersAfterSeven.reply, "Here are your goals.");
+
+    // A model that never stops looking things up is cut off after eight requests.
+    let endless = 0;
+    const cutOff = await chatWithLocalLlm(t.db, [{ role: "user", content: "Goals?" }], async () => {
+      endless += 1;
+      return goalsCall();
+    });
+    assert.equal(endless, 8);
+    assert.match(cutOff.reply, /too many data lookups/);
+  });
+
   describe("on a fixed day, with spending in two months", () => {
     // Local noon, so the local date is the 16th wherever the tests run.
     const now = new Date(2026, 11, 16, 12, 0, 0);
