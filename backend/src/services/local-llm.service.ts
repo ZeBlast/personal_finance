@@ -7,6 +7,7 @@ import { buildChart, CHART_KINDS } from "./assistant-charts.js";
 import { fmtMoney, PERIOD_HELP, rangeOf, resolvePeriod } from "./assistant-periods.js";
 import type { AssistantChart, ResolvedPeriod, ToolContext } from "./assistant-types.js";
 import { overview, summarize } from "./analytics.service.js";
+import { forecastTool, recurringTool, whatIfTool } from "./assistant-planning.js";
 import { budgetMonth } from "./budget.service.js";
 import { listGoals } from "./goal.service.js";
 import { getSettings, isLoopbackHttpUrl } from "./settings.service.js";
@@ -311,6 +312,78 @@ const TOOL_DEFINITIONS = [
       parameters: { type: "object", properties: {}, additionalProperties: false },
     },
   },
+  {
+    type: "function" as const,
+    function: {
+      name: "get_cash_forecast",
+      description:
+        "Forecast the cash balance over the coming days from known recurring bills, pay and planned items: start, lowest point, end, and the next dated events.",
+      parameters: {
+        type: "object",
+        properties: {
+          days: { type: "number", description: "Days ahead, 7 to 90 (default 30)" },
+        },
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "preview_what_if",
+      description:
+        "Preview how hypothetical changes would move the cash forecast, compared with now. Nothing is saved. Amounts are in dollars.",
+      parameters: {
+        type: "object",
+        properties: {
+          days: { type: "number", description: "Days ahead, 7 to 90 (default 60)" },
+          changes: {
+            type: "array",
+            description: "The hypothetical changes.",
+            items: {
+              type: "object",
+              properties: {
+                type: {
+                  type: "string",
+                  enum: ["one_off", "recurring", "change_recurring", "goal_contribution"],
+                },
+                label: { type: "string", description: "Name for a one_off or recurring change" },
+                amount: { type: "number", description: "Dollars, always positive" },
+                direction: { type: "string", enum: ["in", "out"] },
+                date: { type: "string", description: "one_off: date YYYY-MM-DD" },
+                cadence: {
+                  type: "string",
+                  enum: ["weekly", "biweekly", "semimonthly", "monthly", "quarterly", "yearly"],
+                },
+                start: { type: "string", description: "recurring: first date (default today)" },
+                end: { type: "string", description: "recurring: last date, optional" },
+                key: { type: "string", description: "change_recurring: key from get_recurring" },
+                from: {
+                  type: "string",
+                  description: "change_recurring: from date (default today)",
+                },
+                stop: { type: "boolean", description: "Stop the charge or goal contribution" },
+                goal: { type: "string", description: "goal_contribution: goal name" },
+                monthly: { type: "number", description: "goal_contribution: dollars a month" },
+              },
+              required: ["type"],
+            },
+          },
+        },
+        required: ["changes"],
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "get_recurring",
+      description:
+        "List recurring charges and subscriptions (with keys for preview_what_if), what they cost a year, recent price rises, and regular paychecks.",
+      parameters: { type: "object", properties: {}, additionalProperties: false },
+    },
+  },
 ];
 
 /**
@@ -530,6 +603,15 @@ export function executeReadOnlyTool(
         })),
       });
     }
+
+    case "get_cash_forecast":
+      return forecastTool(db, rawArgs, ctx);
+
+    case "preview_what_if":
+      return whatIfTool(db, rawArgs, ctx);
+
+    case "get_recurring":
+      return recurringTool(db);
 
     default:
       return JSON.stringify({ error: `Unknown tool: ${name}` });
