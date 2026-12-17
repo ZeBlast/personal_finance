@@ -86,6 +86,13 @@ export interface ToolContext {
   periods: ResolvedPeriod[];
   charts: AssistantChart[];
   tables: AssistantTable[];
+  /** The change the answer suggests, if any (the latest wins). */
+  proposal: AssistantProposal | null;
 }
 
-export const emptyContext = (): ToolContext => ({ periods: [], charts: [], tables: [] });
+export const emptyContext = (): ToolContext => ({
+  periods: [],
+  charts: [],
+  tables: [],
+  proposal: null,
+});
