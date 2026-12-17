@@ -3,6 +3,22 @@ import { z } from "zod";
 import { accounts, appSettings, plaidItems } from "../../../drizzle/schema.js";
 import type { AppDb } from "../db/client.js";
 
+/** Allows only plain local loopback HTTP URLs so local AI requests never leave this machine. */
+export function isLoopbackHttpUrl(raw: string): boolean {
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== "http:" || u.username || u.password) return false;
+    return (
+      u.hostname === "127.0.0.1" ||
+      u.hostname === "localhost" ||
+      u.hostname === "::1" ||
+      u.hostname === "[::1]"
+    );
+  } catch {
+    return false;
+  }
+}
+
 /** Every known setting with its validation and default. Unknown keys are rejected. */
 export const settingsSchema = z.object({
   /** Minimum minutes between automatic launch syncs; the sync button ignores it. */
@@ -106,6 +122,21 @@ export const settingsSchema = z.object({
   geocodeResetAt: z.string().nullable(),
   /** The Places map's colours: following the app's light or dark look, or always one. */
   mapTheme: z.enum(["auto", "light", "dark"]),
+  /**
+   * Local AI assistant: off until the user enables it. Talks only to a local model server on
+   * this computer (Ollama, LM Studio, or another OpenAI-compatible server on 127.0.0.1).
+   */
+  localLlmEnabled: z.boolean(),
+  /** Loopback URL for the local model server (must stay on 127.0.0.1 / localhost / ::1). */
+  localLlmUrl: z
+    .string()
+    .url()
+    .max(200)
+    .refine(isLoopbackHttpUrl, "Use a local http://127.0.0.1 or http://localhost address."),
+  /** Selected local model identifier (e.g. llama3.2, qwen2.5:7b). */
+  localLlmModel: z.string().trim().max(120),
+  /** Include a compact overview of accounts and net worth in the local AI system prompt. */
+  localLlmIncludeSummary: z.boolean(),
 });
 
 export type Settings = z.infer<typeof settingsSchema>;
@@ -140,6 +171,10 @@ export const DEFAULT_SETTINGS: Settings = {
   geocodeInstallId: null,
   geocodeResetAt: null,
   mapTheme: "auto",
+  localLlmEnabled: false,
+  localLlmUrl: "http://127.0.0.1:11434",
+  localLlmModel: "",
+  localLlmIncludeSummary: true,
 };
 
 export function getSettings(db: AppDb): Settings {

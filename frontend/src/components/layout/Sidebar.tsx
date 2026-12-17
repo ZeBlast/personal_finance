@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type DragEvent } from "react";
 import {
+  Bot,
   CalendarDays,
   ChartPie,
   ChevronDown,
@@ -22,6 +23,7 @@ import { areas, migrateNavOrder } from "../../app/routes";
 import { useApi } from "../../hooks/useApi";
 import type { Settings } from "../../types/api";
 import { areaBadge, NavBadge, useBadges } from "./NavBadge";
+import { LocalAiDrawer } from "./LocalAiDrawer";
 import { SearchPalette } from "./SearchPalette";
 import { SyncControl } from "./SyncControl";
 
@@ -77,6 +79,7 @@ const smallButton =
 
 export function Sidebar() {
   const [searching, setSearching] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
   const settings = useApi<Settings>("/settings");
   const badges = useBadges();
   const [order, setOrder] = useState<string[] | null>(null);
@@ -85,17 +88,24 @@ export function Sidebar() {
   const [dragging, setDragging] = useState<number | null>(null);
   const [over, setOver] = useState<number | null>(null);
 
-  // Ctrl+K (or Cmd+K) opens the search from anywhere.
+  // Ctrl+K (or Cmd+K) opens the search from anywhere; Ctrl+J opens Local AI when enabled.
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setSearching(true);
+      } else if (
+        (e.ctrlKey || e.metaKey) &&
+        e.key.toLowerCase() === "j" &&
+        settings.data?.localLlmEnabled
+      ) {
+        e.preventDefault();
+        setAiOpen((prev) => !prev);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [settings.data?.localLlmEnabled]);
 
   // The areas in the user's order (an order saved before the areas carries over).
   const ordered = useMemo(
@@ -162,6 +172,21 @@ export function Sidebar() {
           Ctrl K
         </kbd>
       </button>
+      {settings.data?.localLlmEnabled && (
+        <button
+          type="button"
+          onClick={() => setAiOpen(true)}
+          className="mb-1 flex items-center justify-between rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-600 hover:border-slate-400 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300"
+        >
+          <span className="flex items-center gap-2">
+            <Bot aria-hidden="true" className="h-3.5 w-3.5 text-brand-600" />
+            Ask Local AI...
+          </span>
+          <kbd className="rounded border border-slate-300 px-1 text-[10px] dark:border-slate-600">
+            Ctrl J
+          </kbd>
+        </button>
+      )}
 
       {customizing ? (
         <div className="rounded-lg border border-brand-200 bg-white p-2 dark:border-brand-900 dark:bg-slate-900">
@@ -303,6 +328,11 @@ export function Sidebar() {
       )}
       <SyncControl />
       {searching && <SearchPalette onClose={() => setSearching(false)} />}
+      <LocalAiDrawer
+        open={aiOpen && Boolean(settings.data?.localLlmEnabled)}
+        model={settings.data?.localLlmModel ?? ""}
+        onClose={() => setAiOpen(false)}
+      />
     </nav>
   );
 }

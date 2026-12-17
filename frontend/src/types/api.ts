@@ -47,6 +47,27 @@ export interface Settings {
   geocodeResetAt: string | null;
   /** The Places map's colours. */
   mapTheme: "auto" | "light" | "dark";
+  /** Local AI assistant toggle (off until enabled; talks only to a loopback server). */
+  localLlmEnabled: boolean;
+  /** Loopback URL for the local model server (127.0.0.1 / localhost). */
+  localLlmUrl: string;
+  /** Selected local model identifier. */
+  localLlmModel: string;
+  /** Include compact net worth and account overview in the local AI system prompt. */
+  localLlmIncludeSummary: boolean;
+}
+
+export interface LocalModelDiscovery {
+  reachable: boolean;
+  models: string[];
+  serverKind: "openai" | "ollama" | "unknown";
+  error?: string;
+}
+
+export interface LocalLlmChatResponse {
+  reply: string;
+  model: string;
+  toolsUsed: string[];
 }
 
 export interface PlaidStatus {
