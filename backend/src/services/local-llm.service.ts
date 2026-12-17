@@ -1,0 +1,730 @@
+import type { AppDb } from "../db/client.js";
+import { AppError } from "../utils/errors.js";
+import {
+  addDays,
+  addMonths,
+  firstOfMonth,
+  isRealMonth,
+  lastOfMonth,
+  localToday,
+  monthOf,
+} from "../utils/dates.js";
+import { listAccounts } from "./account.service.js";
+import { overview, summarize } from "./analytics.service.js";
+import { budgetMonth } from "./budget.service.js";
+import { listGoals } from "./goal.service.js";
+import { getSettings, isLoopbackHttpUrl } from "./settings.service.js";
+import { listTransactions } from "./transaction.service.js";
+
+export type FetchLike = typeof fetch;
+
+export interface LocalModelDiscovery {
+  reachable: boolean;
+  models: string[];
+  serverKind: "openai" | "ollama" | "unknown";
+  error?: string;
+}
+
+export interface ChatTurn {
+  role: "user" | "assistant";
+  content: string;
+}
+
+/** A date range a lookup used, with how to say it ("last month"). */
+export interface ResolvedPeriod {
+  from: string;
+  to: string;
+  label: string;
+}
+
+export interface ChatResult {
+  reply: string;
+  model: string;
+  toolsUsed: string[];
+  /** The date ranges the answer's lookups used, so the chat can show which period it covers. */
+  periods: ResolvedPeriod[];
+}
+
+/** The periods a tool accepts by name; a month written YYYY-MM is accepted too. */
+const PERIOD_NAMES = [
+  "this_month",
+  "last_month",
+  "last_30_days",
+  "last_90_days",
+  "this_year",
+  "last_year",
+] as const;
+
+const PERIOD_HELP = `A period by name (${PERIOD_NAMES.join(", ")}) or a month written YYYY-MM.`;
+
+/**
+ * The exact dates of a named period, worked out from today here rather than by the model: small
+ * models often get "last month" wrong, and a wrong range gives a confident, wrong total. A period
+ * that has not ended yet runs to today and says "so far". Anything else is null.
+ */
+export function resolvePeriod(name: unknown, today: string = localToday()): ResolvedPeriod | null {
+  const month = monthOf(today);
+  const year = Number(today.slice(0, 4));
+  switch (name) {
+    case "this_month":
+      return { from: firstOfMonth(month), to: today, label: "this month so far" };
+    case "last_month": {
+      const last = addMonths(month, -1);
+      return { from: firstOfMonth(last), to: lastOfMonth(last), label: "last month" };
+    }
+    case "last_30_days":
+      return { from: addDays(today, -29), to: today, label: "the last 30 days" };
+    case "last_90_days":
+      return { from: addDays(today, -89), to: today, label: "the last 90 days" };
+    case "this_year":
+      return { from: `${year}-01-01`, to: today, label: "this year so far" };
+    case "last_year":
+      return { from: `${year - 1}-01-01`, to: `${year - 1}-12-31`, label: "last year" };
+  }
+  if (typeof name === "string" && isRealMonth(name) && name <= month) {
+    const [y, m] = name.split("-").map(Number) as [number, number];
+    const label = new Date(y, m - 1, 1).toLocaleString("en-US", { month: "long", year: "numeric" });
+    return name === month
+      ? { from: firstOfMonth(name), to: today, label: `${label} so far` }
+      : { from: firstOfMonth(name), to: lastOfMonth(name), label };
+  }
+  return null;
+}
+
+/**
+ * The range a tool call asked for: a `period` (preferred), else `from`/`to` dates as given (the
+ * app's own check turns a bad one into an error the model can correct), else `fallback`.
+ */
+function rangeOf(
+  args: Record<string, unknown>,
+  fallback: ResolvedPeriod | null,
+): ResolvedPeriod | null {
+  if (args.period !== undefined) {
+    const named = resolvePeriod(args.period);
+    if (named) return named;
+    throw new Error(`Unknown period "${String(args.period)}". ${PERIOD_HELP}`);
+  }
+  if (typeof args.from === "string" || typeof args.to === "string") {
+    const today = localToday();
+    const from = typeof args.from === "string" ? args.from : (fallback?.from ?? today);
+    const to = typeof args.to === "string" ? args.to : today;
+    return { from, to, label: `${from} to ${to}` };
+  }
+  return fallback;
+}
+
+interface OpenAiToolCall {
+  id: string;
+  type: "function";
+  function: { name: string; arguments: string };
+}
+
+interface OpenAiMessage {
+  role: "system" | "user" | "assistant" | "tool";
+  content: string | null;
+  tool_calls?: OpenAiToolCall[];
+  tool_call_id?: string;
+  name?: string;
+}
+
+interface OpenAiChatResponse {
+  choices?: Array<{
+    message?: {
+      role?: string;
+      content?: string | null;
+      tool_calls?: OpenAiToolCall[];
+    };
+  }>;
+  error?: { message?: string };
+}
+
+const MAX_TOOL_ROUNDS = 5;
+const DISCOVERY_TIMEOUT_MS = 4000;
+const CHAT_TIMEOUT_MS = 120_000;
+/**
+ * How much of the conversation (in characters, about four to a token) goes to the model. Local
+ * servers often run a context of a few thousand tokens and, when it overflows, cut from the start:
+ * the instructions and the financial overview go first. Keeping the history short leaves room for
+ * them and for tool results; older turns are dropped, never the question being asked.
+ */
+const MAX_HISTORY_CHARS = 12_000;
+
+/**
+ * Every request to the local server: a redirect is refused, so nothing it answers can send the
+ * conversation (and the figures in it) anywhere but this computer.
+ */
+const LOCAL_ONLY: Pick<RequestInit, "redirect"> = { redirect: "error" };
+
+/** The newest turns that fit in MAX_HISTORY_CHARS, always the last one, starting with a question. */
+export function fitHistory(turns: ChatTurn[]): ChatTurn[] {
+  const kept: ChatTurn[] = [];
+  let chars = 0;
+  for (let i = turns.length - 1; i >= 0; i--) {
+    const turn = turns[i]!;
+    if (kept.length > 0 && chars + turn.content.length > MAX_HISTORY_CHARS) break;
+    kept.unshift(turn);
+    chars += turn.content.length;
+  }
+  // A conversation that opens with an answer reads oddly to most chat templates.
+  while (kept.length > 1 && kept[0]!.role === "assistant") kept.shift();
+  return kept;
+}
+
+function normalizeBaseUrl(rawUrl: string): string {
+  if (!isLoopbackHttpUrl(rawUrl)) {
+    throw new AppError(
+      400,
+      "invalid_local_llm_url",
+      "Local AI must use a local http://127.0.0.1 or http://localhost address.",
+    );
+  }
+  return rawUrl.replace(/\/+$/, "");
+}
+
+function fmtMoney(minor: number | null | undefined, currency: string): string {
+  if (minor === null || minor === undefined) return "unknown";
+  return `${(minor / 100).toFixed(2)} ${currency}`;
+}
+
+function currentMonth(): string {
+  return localToday().slice(0, 7);
+}
+
+/** Discovers available models from a local OpenAI-compatible or Ollama server on loopback. */
+export async function listLocalModels(
+  rawUrl: string,
+  fetchImpl: FetchLike = fetch,
+): Promise<LocalModelDiscovery> {
+  const baseUrl = normalizeBaseUrl(rawUrl);
+
+  try {
+    const res = await fetchImpl(`${baseUrl}/v1/models`, {
+      ...LOCAL_ONLY,
+      signal: AbortSignal.timeout(DISCOVERY_TIMEOUT_MS),
+    });
+    if (res.ok) {
+      const body = (await res.json()) as { data?: Array<{ id?: string }> };
+      const models = (body.data ?? [])
+        .map((m) => m.id)
+        .filter((id): id is string => typeof id === "string" && id.length > 0);
+      if (models.length > 0) {
+        return { reachable: true, models, serverKind: "openai" };
+      }
+    }
+  } catch {
+    // Fall through to Ollama's native /api/tags endpoint.
+  }
+
+  try {
+    const res = await fetchImpl(`${baseUrl}/api/tags`, {
+      ...LOCAL_ONLY,
+      signal: AbortSignal.timeout(DISCOVERY_TIMEOUT_MS),
+    });
+    if (res.ok) {
+      const body = (await res.json()) as { models?: Array<{ name?: string }> };
+      const models = (body.models ?? [])
+        .map((m) => m.name)
+        .filter((name): name is string => typeof name === "string" && name.length > 0);
+      return { reachable: true, models, serverKind: "ollama" };
+    }
+    return {
+      reachable: false,
+      models: [],
+      serverKind: "unknown",
+      error: `Local server returned HTTP ${res.status}.`,
+    };
+  } catch (err) {
+    return {
+      reachable: false,
+      models: [],
+      serverKind: "unknown",
+      error: err instanceof Error ? err.message : "Could not reach local model server.",
+    };
+  }
+}
+
+/** Compact read-only snapshot of balances and net worth for the system prompt. */
+export function buildFinancialSnapshot(db: AppDb): string {
+  const settings = getSettings(db);
+  const net = overview(db);
+  const visible = listAccounts(db).filter(
+    (a) =>
+      !a.hidden && (a.itemId === null || a.connectionEnvironment === settings.plaidEnvironment),
+  );
+
+  const accountLines = visible.slice(0, 30).map((a) => {
+    const label = a.institutionName ? `${a.name} (${a.institutionName})` : a.name;
+    return `- ${label} [${a.type}${a.subtype ? `/${a.subtype}` : ""}]: ${fmtMoney(a.currentBalanceMinor, a.currency)}`;
+  });
+
+  return [
+    `Net worth: ${fmtMoney(net.netWorthMinor, net.currency)} (Assets: ${fmtMoney(net.assetsMinor, net.currency)}, Liabilities: ${fmtMoney(net.liabilitiesMinor, net.currency)})`,
+    `Breakdown: Cash ${fmtMoney(net.cashMinor, net.currency)}, Investments ${fmtMoney(net.investmentsMinor, net.currency)}, Credit debt ${fmtMoney(net.creditDebtMinor, net.currency)}, Loans ${fmtMoney(net.loanDebtMinor, net.currency)}`,
+    accountLines.length > 0 ? `Accounts:\n${accountLines.join("\n")}` : "Accounts: none",
+  ].join("\n");
+}
+
+const TOOL_DEFINITIONS = [
+  {
+    type: "function" as const,
+    function: {
+      name: "get_accounts_and_net_worth",
+      description: "Get current account balances, account types, and net worth breakdown.",
+      parameters: { type: "object", properties: {}, additionalProperties: false },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "get_spending_summary",
+      description:
+        "Get spending and income totals for one period, grouped by category, merchant, month, or account. Prefer `period`; use from/to only for dates no period covers.",
+      parameters: {
+        type: "object",
+        properties: {
+          period: { type: "string", description: PERIOD_HELP },
+          from: { type: "string", description: "Start date YYYY-MM-DD (only without period)" },
+          to: { type: "string", description: "End date YYYY-MM-DD (only without period)" },
+          groupBy: {
+            type: "string",
+            enum: ["category", "merchant", "month", "account"],
+            description: "How to group results",
+          },
+        },
+        required: ["groupBy"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "compare_spending",
+      description:
+        "Compare spending and income between two periods (for example this month against last month), with the differences already worked out. Use this for any 'more or less than' question instead of subtracting yourself.",
+      parameters: {
+        type: "object",
+        properties: {
+          current: { type: "string", description: `The later period. ${PERIOD_HELP}` },
+          previous: { type: "string", description: `The earlier period. ${PERIOD_HELP}` },
+          groupBy: {
+            type: "string",
+            enum: ["category", "merchant", "account"],
+            description: "How to break the difference down (default category)",
+          },
+        },
+        required: ["current", "previous"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "search_transactions",
+      description:
+        "Search individual transactions by keyword or merchant, optionally in one period.",
+      parameters: {
+        type: "object",
+        properties: {
+          q: { type: "string", description: "Search text (merchant, description, or amount)" },
+          period: { type: "string", description: PERIOD_HELP },
+          from: { type: "string", description: "Start date YYYY-MM-DD (only without period)" },
+          to: { type: "string", description: "End date YYYY-MM-DD (only without period)" },
+          limit: { type: "number", description: "Max rows to return (1-30, default 15)" },
+        },
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "get_budgets",
+      description: "Get monthly spending caps/budgets, spent amounts, and remaining amounts.",
+      parameters: {
+        type: "object",
+        properties: {
+          month: { type: "string", description: "Month YYYY-MM (defaults to current month)" },
+        },
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "get_goals",
+      description: "Get savings goals, targets, saved amounts, and target dates.",
+      parameters: { type: "object", properties: {}, additionalProperties: false },
+    },
+  },
+];
+
+/**
+ * Executes one read-only financial tool call against the local database. The date ranges it looks
+ * at are added to `periods`, for the chat to show.
+ */
+export function executeReadOnlyTool(
+  db: AppDb,
+  name: string,
+  rawArgs: Record<string, unknown>,
+  periods: ResolvedPeriod[] = [],
+): string {
+  const settings = getSettings(db);
+  const currency = settings.currency;
+  const env = settings.plaidEnvironment;
+  const totalsFor = (
+    range: ResolvedPeriod,
+    groupBy: "category" | "merchant" | "month" | "account",
+  ) =>
+    summarize(db, {
+      from: range.from,
+      to: range.to,
+      groupBy,
+      includeTransfers: false,
+      includePending: true,
+      fill: false,
+      environment: env,
+    });
+
+  switch (name) {
+    case "get_accounts_and_net_worth":
+      return buildFinancialSnapshot(db);
+
+    case "get_spending_summary": {
+      const range = rangeOf(rawArgs, resolvePeriod("this_month"))!;
+      const { from, to } = range;
+      const groupBy =
+        rawArgs.groupBy === "merchant" ||
+        rawArgs.groupBy === "month" ||
+        rawArgs.groupBy === "account"
+          ? rawArgs.groupBy
+          : "category";
+      const result = totalsFor(range, groupBy);
+      periods.push(range);
+      // The biggest movements first, money in or out, so an income question finds its rows too.
+      const rows = [...result.rows]
+        .sort((a, b) => b.spendingMinor + b.incomeMinor - (a.spendingMinor + a.incomeMinor))
+        .slice(0, 25)
+        .map((r) => ({
+          label: r.label,
+          spending: fmtMoney(r.spendingMinor, currency),
+          income: fmtMoney(r.incomeMinor, currency),
+          count: r.count,
+        }));
+      return JSON.stringify({
+        from,
+        to,
+        period: range.label,
+        groupBy,
+        totals: {
+          spending: fmtMoney(result.totals.spendingMinor, currency),
+          income: fmtMoney(result.totals.incomeMinor, currency),
+          net: fmtMoney(result.totals.netMinor, currency),
+        },
+        rows,
+      });
+    }
+
+    case "compare_spending": {
+      const current = resolvePeriod(rawArgs.current);
+      const previous = resolvePeriod(rawArgs.previous);
+      if (!current || !previous) {
+        throw new Error(`Both current and previous must be periods. ${PERIOD_HELP}`);
+      }
+      const groupBy =
+        rawArgs.groupBy === "merchant" || rawArgs.groupBy === "account"
+          ? rawArgs.groupBy
+          : "category";
+      const now = totalsFor(current, groupBy);
+      const then = totalsFor(previous, groupBy);
+      periods.push(current, previous);
+
+      const byLabel = new Map<string, { current: number; previous: number }>();
+      for (const r of now.rows) byLabel.set(r.label, { current: r.spendingMinor, previous: 0 });
+      for (const r of then.rows) {
+        const row = byLabel.get(r.label) ?? { current: 0, previous: 0 };
+        row.previous = r.spendingMinor;
+        byLabel.set(r.label, row);
+      }
+      // The biggest changes first, up or down.
+      const rows = [...byLabel]
+        .map(([label, v]) => ({ label, ...v, change: v.current - v.previous }))
+        .filter((r) => r.current !== 0 || r.previous !== 0)
+        .sort((a, b) => Math.abs(b.change) - Math.abs(a.change))
+        .slice(0, 20)
+        .map((r) => ({
+          label: r.label,
+          current: fmtMoney(r.current, currency),
+          previous: fmtMoney(r.previous, currency),
+          change: fmtMoney(r.change, currency),
+        }));
+
+      const days = (p: ResolvedPeriod) =>
+        Math.round((Date.parse(p.to) - Date.parse(p.from)) / 86_400_000) + 1;
+      // "Less than last month" halfway through the month usually just means "not over yet".
+      const unfinished = current.label.endsWith("so far");
+      return JSON.stringify({
+        current: {
+          period: current.label,
+          from: current.from,
+          to: current.to,
+          days: days(current),
+          spending: fmtMoney(now.totals.spendingMinor, currency),
+          income: fmtMoney(now.totals.incomeMinor, currency),
+        },
+        previous: {
+          period: previous.label,
+          from: previous.from,
+          to: previous.to,
+          days: days(previous),
+          spending: fmtMoney(then.totals.spendingMinor, currency),
+          income: fmtMoney(then.totals.incomeMinor, currency),
+        },
+        spendingChange: fmtMoney(now.totals.spendingMinor - then.totals.spendingMinor, currency),
+        incomeChange: fmtMoney(now.totals.incomeMinor - then.totals.incomeMinor, currency),
+        ...(unfinished
+          ? {
+              note: `${current.label} is not over yet (${days(current)} days against ${days(previous)}), so its totals will still grow. Say so when comparing.`,
+            }
+          : {}),
+        rows,
+      });
+    }
+
+    case "search_transactions": {
+      const limit =
+        typeof rawArgs.limit === "number" && Number.isFinite(rawArgs.limit)
+          ? Math.max(1, Math.min(30, Math.floor(rawArgs.limit)))
+          : 15;
+      const range = rangeOf(rawArgs, null);
+      if (range) periods.push(range);
+      const result = listTransactions(db, {
+        environment: env,
+        q: typeof rawArgs.q === "string" ? rawArgs.q : undefined,
+        from: range?.from,
+        to: range?.to,
+        page: 1,
+        pageSize: limit,
+        sort: "date_desc",
+      });
+      return JSON.stringify({
+        ...(range ? { from: range.from, to: range.to, period: range.label } : {}),
+        totalMatching: result.total,
+        showing: result.items.length,
+        transactions: result.items.map((t) => ({
+          date: t.date,
+          merchant: t.merchant,
+          name: t.name,
+          amount: fmtMoney(t.amountMinor, t.currency),
+          category: t.category?.name ?? "Uncategorized",
+          account: t.accountName,
+          pending: t.pending,
+        })),
+      });
+    }
+
+    case "get_budgets": {
+      const month =
+        typeof rawArgs.month === "string" && /^\d{4}-\d{2}$/.test(rawArgs.month)
+          ? rawArgs.month
+          : currentMonth();
+      const data = budgetMonth(db, month, env);
+      return JSON.stringify({
+        month: data.month,
+        totals: {
+          budgeted: fmtMoney(data.totals.budgetedMinor, currency),
+          spent: fmtMoney(data.totals.spentMinor, currency),
+          remaining: fmtMoney(data.totals.remainingMinor, currency),
+          unbudgetedSpending: fmtMoney(data.unbudgetedSpendingMinor, currency),
+        },
+        budgets: data.budgets.map((b) => ({
+          category: b.categoryName,
+          cap: fmtMoney(b.amountMinor, currency),
+          spent: fmtMoney(b.spentMinor, currency),
+          remaining: fmtMoney(b.remainingMinor, currency),
+        })),
+      });
+    }
+
+    case "get_goals": {
+      const goals = listGoals(db);
+      return JSON.stringify({
+        goals: goals.map((g) => ({
+          name: g.name,
+          saved: fmtMoney(g.savedMinor, currency),
+          target: fmtMoney(g.targetMinor, currency),
+          targetDate: g.targetDate,
+        })),
+      });
+    }
+
+    default:
+      return JSON.stringify({ error: `Unknown tool: ${name}` });
+  }
+}
+
+async function callCompletions(
+  baseUrl: string,
+  model: string,
+  messages: OpenAiMessage[],
+  withTools: boolean,
+  fetchImpl: FetchLike,
+): Promise<{ ok: boolean; status: number; body: OpenAiChatResponse }> {
+  const payload: Record<string, unknown> = {
+    model,
+    messages,
+    temperature: 0.2,
+  };
+  if (withTools) {
+    payload.tools = TOOL_DEFINITIONS;
+    payload.tool_choice = "auto";
+  }
+
+  const res = await fetchImpl(`${baseUrl}/v1/chat/completions`, {
+    ...LOCAL_ONLY,
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(CHAT_TIMEOUT_MS),
+  });
+
+  let body: OpenAiChatResponse = {};
+  try {
+    body = (await res.json()) as OpenAiChatResponse;
+  } catch {
+    // Non-JSON error body handled below.
+  }
+  return { ok: res.ok, status: res.status, body };
+}
+
+/** Sends a conversation to the configured local LLM with read-only financial tools. */
+export async function chatWithLocalLlm(
+  db: AppDb,
+  turns: ChatTurn[],
+  fetchImpl: FetchLike = fetch,
+): Promise<ChatResult> {
+  const settings = getSettings(db);
+  if (!settings.localLlmEnabled) {
+    throw new AppError(403, "local_llm_disabled", "Local AI is turned off in Settings.");
+  }
+  const model = settings.localLlmModel.trim();
+  if (!model) {
+    throw new AppError(
+      400,
+      "local_llm_model_required",
+      "Choose a local model in Settings > Local AI first.",
+    );
+  }
+  const baseUrl = normalizeBaseUrl(settings.localLlmUrl);
+
+  const systemParts = [
+    `You are a private, local personal-finance assistant running on the user's own computer.`,
+    `Today is ${localToday()}. Primary currency is ${settings.currency}.`,
+    `Answer clearly and concisely using only verified figures from the context or read-only tools. Never invent numbers or transactions.`,
+    `For dates, pass a period such as last_month or this_year (or a month as YYYY-MM) instead of working out dates yourself. To compare two periods, call compare_spending and quote its differences instead of subtracting. Say which period each figure covers.`,
+  ];
+  if (settings.localLlmIncludeSummary) {
+    systemParts.push(`Current financial overview:\n${buildFinancialSnapshot(db)}`);
+  }
+
+  const messages: OpenAiMessage[] = [
+    { role: "system", content: systemParts.join("\n\n") },
+    ...fitHistory(turns).map((t) => ({ role: t.role, content: t.content })),
+  ];
+
+  const toolsUsed: string[] = [];
+  const periods: ResolvedPeriod[] = [];
+  let useTools = true;
+
+  for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
+    let response: { ok: boolean; status: number; body: OpenAiChatResponse };
+    try {
+      response = await callCompletions(baseUrl, model, messages, useTools, fetchImpl);
+    } catch (err) {
+      throw new AppError(
+        502,
+        "local_llm_unreachable",
+        `Could not reach the local model server at ${baseUrl}: ${
+          err instanceof Error ? err.message : "connection failed"
+        }`,
+      );
+    }
+
+    // Some small local models reject `tools` with 400; retry once without tools.
+    if (!response.ok && useTools && response.status === 400 && round === 0) {
+      useTools = false;
+      response = await callCompletions(baseUrl, model, messages, false, fetchImpl);
+    }
+
+    if (!response.ok) {
+      const detail = response.body.error?.message ?? `HTTP ${response.status}`;
+      throw new AppError(502, "local_llm_error", `Local model server error: ${detail}`);
+    }
+
+    const msg = response.body.choices?.[0]?.message;
+    const toolCalls = msg?.tool_calls ?? [];
+
+    if (toolCalls.length === 0) {
+      return {
+        reply: (msg?.content ?? "").trim() || "(No response from local model.)",
+        model,
+        toolsUsed: [...new Set(toolsUsed)],
+        periods: distinctPeriods(periods),
+      };
+    }
+
+    messages.push({
+      role: "assistant",
+      content: msg?.content ?? null,
+      tool_calls: toolCalls,
+    });
+
+    for (const call of toolCalls) {
+      const name = call.function?.name ?? "";
+      let parsedArgs: Record<string, unknown> = {};
+      try {
+        const raw = JSON.parse(call.function?.arguments || "{}");
+        if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+          parsedArgs = raw as Record<string, unknown>;
+        }
+      } catch {
+        parsedArgs = {};
+      }
+      toolsUsed.push(name);
+      let result: string;
+      try {
+        result = executeReadOnlyTool(db, name, parsedArgs, periods);
+      } catch (err) {
+        // A bad argument (often a date in words) goes back to the model to correct, rather than
+        // ending the conversation with a server error.
+        result = JSON.stringify({
+          error: err instanceof Error ? err.message : "That lookup failed.",
+          hint: "Dates are written YYYY-MM-DD and months YYYY-MM. Correct the arguments and try again.",
+        });
+      }
+      messages.push({
+        role: "tool",
+        tool_call_id: call.id,
+        name,
+        content: result,
+      });
+    }
+  }
+
+  return {
+    reply:
+      "I needed too many data lookups to finish that question. Try asking something more specific.",
+    model,
+    toolsUsed: [...new Set(toolsUsed)],
+    periods: distinctPeriods(periods),
+  };
+}
+
+/** Each range once, in the order first used. */
+function distinctPeriods(periods: ResolvedPeriod[]): ResolvedPeriod[] {
+  const seen = new Set<string>();
+  return periods.filter((p) => {
+    const key = `${p.from}|${p.to}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}

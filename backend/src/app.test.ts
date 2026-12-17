@@ -154,6 +154,10 @@ describe("settings", () => {
       geocodeInstallId: null,
       geocodeResetAt: null,
       mapTheme: "auto",
+      localLlmEnabled: false,
+      localLlmUrl: "http://127.0.0.1:11434",
+      localLlmModel: "",
+      localLlmIncludeSummary: true,
     });
   });
 

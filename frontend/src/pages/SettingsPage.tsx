@@ -9,6 +9,8 @@ import { Select } from "../components/common/Select";
 import { StatusOverview } from "../components/data/StatusOverview";
 import { UpdateCheck } from "../components/data/UpdateCheck";
 import { RemindersSettings } from "../components/settings/RemindersSettings";
+import { LocalAiSettings } from "../components/settings/LocalAiSettings";
+import { fetchShared } from "../hooks/useApi";
 
 const ENVIRONMENT_HELP: Record<PlaidEnvironment, string> = {
   fake: "Made-up banks, to see how the app works. Nothing leaves your computer and no Plaid account is needed.",
@@ -320,6 +322,7 @@ export function SettingsPage() {
         body: JSON.stringify(patch),
       });
       setSettings(saved);
+      void fetchShared<Settings>("/settings", true);
       // The new look shows straight away, without waiting for the next launch.
       if (patch.theme) applyTheme(saved.theme);
       if (patch.plaidEnvironment) setPlaid(await api<PlaidStatus>("/plaid/status"));
@@ -423,6 +426,8 @@ export function SettingsPage() {
           onSave={(reminders) => save({ reminders })}
         />
       )}
+
+      {settings && <LocalAiSettings settings={settings} disabled={saving} onSave={save} />}
 
       {settings && (
         <details className="space-y-4 rounded-lg border border-slate-200 p-4 dark:border-slate-700">
