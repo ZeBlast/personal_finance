@@ -72,6 +72,8 @@ export function toRow(t: TransactionDto): TxRow {
     category: t.category?.name ?? null,
     amountMinor: -t.amountMinor,
     currency: t.currency,
+    notes: t.notes,
+    transfer: t.isTransfer,
   };
 }
 

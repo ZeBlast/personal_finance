@@ -41,6 +41,37 @@ export interface TxRow {
   category: string | null;
   amountMinor: number;
   currency: string;
+  notes: string | null;
+  transfer: boolean;
+}
+
+/** One transaction a proposed change touches: as it is and as it would be (null when added or deleted). */
+export interface ProposalRow {
+  key: string;
+  before: TxRow | null;
+  after: TxRow | null;
+  /** Which of its fields change: category, merchant, notes, transfer, date, amount, account. */
+  changed: string[];
+}
+
+/** A transaction the change cannot touch, and why. */
+export interface ProposalBlocked {
+  key: string;
+  row: TxRow | null;
+  reason: string;
+}
+
+/** A change the assistant suggests. Nothing is written until the user confirms it. */
+export interface AssistantProposal {
+  id: string;
+  action: "update" | "delete" | "add";
+  title: string;
+  /** A category the change would create, when confirmed. */
+  newCategory: string | null;
+  rows: ProposalRow[];
+  blocked: ProposalBlocked[];
+  /** Matching transactions that are already as asked, so are left alone. */
+  unchanged: number;
 }
 
 /** Transactions shown in an answer: the first rows, and how many matched in all. */

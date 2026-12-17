@@ -164,6 +164,8 @@ describe("assistant transaction selection", () => {
         category: null,
         amountMinor: -450,
         currency: "USD",
+        notes: null,
+        transfer: false,
       },
     );
   });
