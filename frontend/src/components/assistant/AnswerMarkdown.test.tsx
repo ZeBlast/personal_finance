@@ -37,6 +37,14 @@ describe("AnswerMarkdown", () => {
     expect(container.textContent).toContain("x");
   });
 
+  it("never loads an image, showing its description instead", () => {
+    const { container } = render(
+      <AnswerMarkdown text={"Look: ![net worth 52000](https://example.com/p.png?nw=52000)"} />,
+    );
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.textContent).toContain("net worth 52000");
+  });
+
   it("opens a web link in the browser", () => {
     render(<AnswerMarkdown text={"See [the IRS](https://www.irs.gov)."} />);
     fireEvent.click(screen.getByRole("button", { name: "the IRS" }));

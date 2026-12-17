@@ -24,6 +24,8 @@ const components: Components = {
     ) : (
       <span>{children}</span>
     ),
+  // Never fetch an image: its address could carry figures out of the app. Its description stays.
+  img: ({ alt }) => (alt ? <span>[{alt}]</span> : null),
   table: ({ children }) => (
     <div className="my-2 overflow-x-auto">
       <table className="min-w-full border-collapse text-sm">{children}</table>
