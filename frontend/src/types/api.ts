@@ -77,7 +77,34 @@ export interface LocalLlmChatResponse {
   toolsUsed: string[];
   /** The date ranges behind the answer (missing from an older backend). */
   periods?: LocalLlmPeriod[];
+  /** Charts the answer drew from the database (missing from an older backend). */
+  charts?: AssistantChart[];
 }
+
+/** A chart in an assistant answer; values are in minor units (cents). */
+export type AssistantChart =
+  | {
+      kind: "bars";
+      title: string;
+      period: LocalLlmPeriod;
+      currency: string;
+      rows: Array<{ label: string; valueMinor: number; color: string | null }>;
+    }
+  | {
+      kind: "columns";
+      title: string;
+      period: LocalLlmPeriod;
+      currency: string;
+      series: Array<{ key: string; label: string }>;
+      groups: Array<{ label: string; values: number[] }>;
+    }
+  | {
+      kind: "line";
+      title: string;
+      period: LocalLlmPeriod;
+      currency: string;
+      points: Array<{ date: string; valueMinor: number }>;
+    };
 
 export interface PlaidStatus {
   environment: PlaidEnvironment;
