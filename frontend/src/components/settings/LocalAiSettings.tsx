@@ -77,7 +77,7 @@ export function LocalAiSettings({
           disabled={disabled}
           onChange={(e) => void onSave({ localLlmEnabled: e.target.checked })}
         />
-        Enable Local AI Assistant (opens from the sidebar or with Ctrl+J)
+        Enable Local AI Assistant (the Assistant page in the sidebar, or Ctrl+J)
       </label>
 
       {settings.localLlmEnabled && (

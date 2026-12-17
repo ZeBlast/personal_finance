@@ -1,22 +1,28 @@
 import type { AppDb } from "../db/client.js";
 import { AppError } from "../utils/errors.js";
-import {
-  addDays,
-  addMonths,
-  firstOfMonth,
-  isRealMonth,
-  lastOfMonth,
-  localToday,
-  monthOf,
-} from "../utils/dates.js";
+import { localToday } from "../utils/dates.js";
 import { listAccounts } from "./account.service.js";
+import { evaluate } from "./assistant-calc.js";
+import { buildChart, CHART_KINDS } from "./assistant-charts.js";
+import { fmtMoney, PERIOD_HELP, rangeOf, resolvePeriod } from "./assistant-periods.js";
+import type { AssistantChart, ResolvedPeriod, ToolContext } from "./assistant-types.js";
 import { overview, summarize } from "./analytics.service.js";
+import {
+  debtsTool,
+  forecastTool,
+  goalTool,
+  recurringTool,
+  safetyNetTool,
+  whatIfTool,
+} from "./assistant-planning.js";
 import { budgetMonth } from "./budget.service.js";
 import { listGoals } from "./goal.service.js";
 import { getSettings, isLoopbackHttpUrl } from "./settings.service.js";
 import { listTransactions } from "./transaction.service.js";
 
 export type FetchLike = typeof fetch;
+export { resolvePeriod };
+export type { AssistantChart, ResolvedPeriod, ToolContext };
 
 export interface LocalModelDiscovery {
   reachable: boolean;
@@ -30,87 +36,14 @@ export interface ChatTurn {
   content: string;
 }
 
-/** A date range a lookup used, with how to say it ("last month"). */
-export interface ResolvedPeriod {
-  from: string;
-  to: string;
-  label: string;
-}
-
 export interface ChatResult {
   reply: string;
   model: string;
   toolsUsed: string[];
   /** The date ranges the answer's lookups used, so the chat can show which period it covers. */
   periods: ResolvedPeriod[];
-}
-
-/** The periods a tool accepts by name; a month written YYYY-MM is accepted too. */
-const PERIOD_NAMES = [
-  "this_month",
-  "last_month",
-  "last_30_days",
-  "last_90_days",
-  "this_year",
-  "last_year",
-] as const;
-
-const PERIOD_HELP = `A period by name (${PERIOD_NAMES.join(", ")}) or a month written YYYY-MM.`;
-
-/**
- * The exact dates of a named period, worked out from today here rather than by the model: small
- * models often get "last month" wrong, and a wrong range gives a confident, wrong total. A period
- * that has not ended yet runs to today and says "so far". Anything else is null.
- */
-export function resolvePeriod(name: unknown, today: string = localToday()): ResolvedPeriod | null {
-  const month = monthOf(today);
-  const year = Number(today.slice(0, 4));
-  switch (name) {
-    case "this_month":
-      return { from: firstOfMonth(month), to: today, label: "this month so far" };
-    case "last_month": {
-      const last = addMonths(month, -1);
-      return { from: firstOfMonth(last), to: lastOfMonth(last), label: "last month" };
-    }
-    case "last_30_days":
-      return { from: addDays(today, -29), to: today, label: "the last 30 days" };
-    case "last_90_days":
-      return { from: addDays(today, -89), to: today, label: "the last 90 days" };
-    case "this_year":
-      return { from: `${year}-01-01`, to: today, label: "this year so far" };
-    case "last_year":
-      return { from: `${year - 1}-01-01`, to: `${year - 1}-12-31`, label: "last year" };
-  }
-  if (typeof name === "string" && isRealMonth(name) && name <= month) {
-    const [y, m] = name.split("-").map(Number) as [number, number];
-    const label = new Date(y, m - 1, 1).toLocaleString("en-US", { month: "long", year: "numeric" });
-    return name === month
-      ? { from: firstOfMonth(name), to: today, label: `${label} so far` }
-      : { from: firstOfMonth(name), to: lastOfMonth(name), label };
-  }
-  return null;
-}
-
-/**
- * The range a tool call asked for: a `period` (preferred), else `from`/`to` dates as given (the
- * app's own check turns a bad one into an error the model can correct), else `fallback`.
- */
-function rangeOf(
-  args: Record<string, unknown>,
-  fallback: ResolvedPeriod | null,
-): ResolvedPeriod | null {
-  if (args.period !== undefined) {
-    const named = resolvePeriod(args.period);
-    if (named) return named;
-    throw new Error(`Unknown period "${String(args.period)}". ${PERIOD_HELP}`);
-  }
-  if (typeof args.from === "string" || typeof args.to === "string") {
-    const today = localToday();
-    const from = typeof args.from === "string" ? args.from : (fallback?.from ?? today);
-    const to = typeof args.to === "string" ? args.to : today;
-    return { from, to, label: `${from} to ${to}` };
-  }
-  return fallback;
+  /** Charts the answer asked for, drawn by the page; never sent to the model. */
+  charts: AssistantChart[];
 }
 
 interface OpenAiToolCall {
@@ -138,7 +71,9 @@ interface OpenAiChatResponse {
   error?: { message?: string };
 }
 
-const MAX_TOOL_ROUNDS = 5;
+const MAX_TOOL_ROUNDS = 8;
+/** Charts one answer may carry. */
+const MAX_CHARTS = 3;
 const DISCOVERY_TIMEOUT_MS = 4000;
 const CHAT_TIMEOUT_MS = 120_000;
 /**
@@ -179,11 +114,6 @@ function normalizeBaseUrl(rawUrl: string): string {
     );
   }
   return rawUrl.replace(/\/+$/, "");
-}
-
-function fmtMoney(minor: number | null | undefined, currency: string): string {
-  if (minor === null || minor === undefined) return "unknown";
-  return `${(minor / 100).toFixed(2)} ${currency}`;
 }
 
 function currentMonth(): string {
@@ -319,6 +249,40 @@ const TOOL_DEFINITIONS = [
   {
     type: "function" as const,
     function: {
+      name: "calculate",
+      description:
+        "Work out arithmetic exactly: numbers, + - * /, parentheses and % (20% is 0.2). Use it for any sum, difference, product or share not already worked out by another tool. No commas in numbers.",
+      parameters: {
+        type: "object",
+        properties: {
+          expression: { type: "string", description: "For example (2500 - 1800) * 12" },
+        },
+        required: ["expression"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "show_chart",
+      description:
+        "Show a chart under the answer, drawn by the app from the database. Use when the user asks to see, plot, chart or visualise something, or a breakdown over time would read better as a chart. Returns a short text version of what it shows.",
+      parameters: {
+        type: "object",
+        properties: {
+          kind: { type: "string", enum: [...CHART_KINDS], description: "Which chart" },
+          period: {
+            type: "string",
+            description: `${PERIOD_HELP} Optional: charts have sensible defaults.`,
+          },
+        },
+        required: ["kind"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
       name: "search_transactions",
       description:
         "Search individual transactions by keyword or merchant, optionally in one period.",
@@ -355,17 +319,136 @@ const TOOL_DEFINITIONS = [
       parameters: { type: "object", properties: {}, additionalProperties: false },
     },
   },
+  {
+    type: "function" as const,
+    function: {
+      name: "get_cash_forecast",
+      description:
+        "Forecast the cash balance over the coming days from known recurring bills, pay and planned items: start, lowest point, end, and the next dated events.",
+      parameters: {
+        type: "object",
+        properties: {
+          days: { type: "number", description: "Days ahead, 7 to 90 (default 30)" },
+        },
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "preview_what_if",
+      description:
+        "Preview how hypothetical changes would move the cash forecast, compared with now. Nothing is saved. Amounts are in dollars.",
+      parameters: {
+        type: "object",
+        properties: {
+          days: { type: "number", description: "Days ahead, 7 to 90 (default 60)" },
+          changes: {
+            type: "array",
+            description: "The hypothetical changes.",
+            items: {
+              type: "object",
+              properties: {
+                type: {
+                  type: "string",
+                  enum: ["one_off", "recurring", "change_recurring", "goal_contribution"],
+                },
+                label: { type: "string", description: "Name for a one_off or recurring change" },
+                amount: { type: "number", description: "Dollars, always positive" },
+                direction: { type: "string", enum: ["in", "out"] },
+                date: { type: "string", description: "one_off: date YYYY-MM-DD" },
+                cadence: {
+                  type: "string",
+                  enum: ["weekly", "biweekly", "semimonthly", "monthly", "quarterly", "yearly"],
+                },
+                start: { type: "string", description: "recurring: first date (default today)" },
+                end: { type: "string", description: "recurring: last date, optional" },
+                key: { type: "string", description: "change_recurring: key from get_recurring" },
+                from: {
+                  type: "string",
+                  description: "change_recurring: from date (default today)",
+                },
+                stop: { type: "boolean", description: "Stop the charge or goal contribution" },
+                goal: { type: "string", description: "goal_contribution: goal name" },
+                monthly: { type: "number", description: "goal_contribution: dollars a month" },
+              },
+              required: ["type"],
+            },
+          },
+        },
+        required: ["changes"],
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "get_recurring",
+      description:
+        "List recurring charges and subscriptions (with keys for preview_what_if), what they cost a year, recent price rises, and regular paychecks.",
+      parameters: { type: "object", properties: {}, additionalProperties: false },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "get_debts",
+      description:
+        "List cards and loans with balance, APR and minimum, and how long payoff takes and the interest paid with only minimums and with an extra monthly payment.",
+      parameters: {
+        type: "object",
+        properties: {
+          extra_per_month: { type: "number", description: "Extra dollars paid each month" },
+          strategy: {
+            type: "string",
+            enum: ["avalanche", "snowball"],
+            description:
+              "avalanche: highest rate first (default); snowball: smallest balance first",
+          },
+        },
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "get_safety_net",
+      description:
+        "How many months of usual spending the free cash (cash not held for goals) would cover.",
+      parameters: { type: "object", properties: {}, additionalProperties: false },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "project_goal",
+      description:
+        "When a savings goal would be reached by saving a monthly amount, and at the amount set aside for it now.",
+      parameters: {
+        type: "object",
+        properties: {
+          goal: { type: "string", description: "Goal name" },
+          monthly: { type: "number", description: "Dollars saved each month" },
+        },
+        required: ["goal", "monthly"],
+        additionalProperties: false,
+      },
+    },
+  },
 ];
 
 /**
  * Executes one read-only financial tool call against the local database. The date ranges it looks
- * at are added to `periods`, for the chat to show.
+ * at, and any chart it draws, are added to `ctx`, for the chat to show.
  */
 export function executeReadOnlyTool(
   db: AppDb,
   name: string,
   rawArgs: Record<string, unknown>,
-  periods: ResolvedPeriod[] = [],
+  ctx: ToolContext = { periods: [], charts: [] },
 ): string {
   const settings = getSettings(db);
   const currency = settings.currency;
@@ -398,7 +481,7 @@ export function executeReadOnlyTool(
           ? rawArgs.groupBy
           : "category";
       const result = totalsFor(range, groupBy);
-      periods.push(range);
+      ctx.periods.push(range);
       // The biggest movements first, money in or out, so an income question finds its rows too.
       const rows = [...result.rows]
         .sort((a, b) => b.spendingMinor + b.incomeMinor - (a.spendingMinor + a.incomeMinor))
@@ -435,7 +518,7 @@ export function executeReadOnlyTool(
           : "category";
       const now = totalsFor(current, groupBy);
       const then = totalsFor(previous, groupBy);
-      periods.push(current, previous);
+      ctx.periods.push(current, previous);
 
       const byLabel = new Map<string, { current: number; previous: number }>();
       for (const r of now.rows) byLabel.set(r.label, { current: r.spendingMinor, previous: 0 });
@@ -489,13 +572,32 @@ export function executeReadOnlyTool(
       });
     }
 
+    case "calculate": {
+      const expression = String(rawArgs.expression ?? "");
+      const result = Math.round(evaluate(expression) * 100) / 100;
+      return JSON.stringify({ expression, result });
+    }
+
+    case "show_chart": {
+      const { chart, summary } = buildChart(db, String(rawArgs.kind ?? ""), rawArgs.period);
+      if (ctx.charts.length >= MAX_CHARTS) {
+        return JSON.stringify({
+          note: `Chart limit reached: at most ${MAX_CHARTS} charts per answer. Not shown.`,
+          summary,
+        });
+      }
+      ctx.charts.push(chart);
+      ctx.periods.push(chart.period);
+      return summary;
+    }
+
     case "search_transactions": {
       const limit =
         typeof rawArgs.limit === "number" && Number.isFinite(rawArgs.limit)
           ? Math.max(1, Math.min(30, Math.floor(rawArgs.limit)))
           : 15;
       const range = rangeOf(rawArgs, null);
-      if (range) periods.push(range);
+      if (range) ctx.periods.push(range);
       const result = listTransactions(db, {
         environment: env,
         q: typeof rawArgs.q === "string" ? rawArgs.q : undefined,
@@ -555,6 +657,24 @@ export function executeReadOnlyTool(
         })),
       });
     }
+
+    case "get_cash_forecast":
+      return forecastTool(db, rawArgs, ctx);
+
+    case "preview_what_if":
+      return whatIfTool(db, rawArgs, ctx);
+
+    case "get_recurring":
+      return recurringTool(db);
+
+    case "get_debts":
+      return debtsTool(db, rawArgs);
+
+    case "get_safety_net":
+      return safetyNetTool(db);
+
+    case "project_goal":
+      return goalTool(db, rawArgs);
 
     default:
       return JSON.stringify({ error: `Unknown tool: ${name}` });
@@ -620,6 +740,8 @@ export async function chatWithLocalLlm(
     `Today is ${localToday()}. Primary currency is ${settings.currency}.`,
     `Answer clearly and concisely using only verified figures from the context or read-only tools. Never invent numbers or transactions.`,
     `For dates, pass a period such as last_month or this_year (or a month as YYYY-MM) instead of working out dates yourself. To compare two periods, call compare_spending and quote its differences instead of subtracting. Say which period each figure covers.`,
+    `When the user asks to see, plot, chart or visualise something, or a breakdown over time would read better as a chart, call show_chart. Never write chart data or text charts yourself. Use calculate for any arithmetic not already done by a tool. Format answers with markdown: short paragraphs, bold for key figures, tables for lists of figures.`,
+    `For 'can I afford', 'what if' and 'when will I' questions, use the forecast, what-if, debt, safety-net and goal tools, and say which assumptions a projection makes.`,
   ];
   if (settings.localLlmIncludeSummary) {
     systemParts.push(`Current financial overview:\n${buildFinancialSnapshot(db)}`);
@@ -631,7 +753,7 @@ export async function chatWithLocalLlm(
   ];
 
   const toolsUsed: string[] = [];
-  const periods: ResolvedPeriod[] = [];
+  const ctx: ToolContext = { periods: [], charts: [] };
   let useTools = true;
 
   for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
@@ -667,7 +789,8 @@ export async function chatWithLocalLlm(
         reply: (msg?.content ?? "").trim() || "(No response from local model.)",
         model,
         toolsUsed: [...new Set(toolsUsed)],
-        periods: distinctPeriods(periods),
+        periods: distinctPeriods(ctx.periods),
+        charts: ctx.charts,
       };
     }
 
@@ -691,7 +814,7 @@ export async function chatWithLocalLlm(
       toolsUsed.push(name);
       let result: string;
       try {
-        result = executeReadOnlyTool(db, name, parsedArgs, periods);
+        result = executeReadOnlyTool(db, name, parsedArgs, ctx);
       } catch (err) {
         // A bad argument (often a date in words) goes back to the model to correct, rather than
         // ending the conversation with a server error.
@@ -714,7 +837,8 @@ export async function chatWithLocalLlm(
       "I needed too many data lookups to finish that question. Try asking something more specific.",
     model,
     toolsUsed: [...new Set(toolsUsed)],
-    periods: distinctPeriods(periods),
+    periods: distinctPeriods(ctx.periods),
+    charts: ctx.charts,
   };
 }
 

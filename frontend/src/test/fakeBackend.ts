@@ -40,7 +40,7 @@ export function fakeBackend(routes: Record<string, Answer>): FakeCall[] {
       }
       const answer = routes[key];
       const value =
-        typeof answer === "function" ? (answer as (c: FakeCall) => unknown)(call) : answer;
+        typeof answer === "function" ? await (answer as (c: FakeCall) => unknown)(call) : answer;
       return value === undefined
         ? new Response(null, { status: 204 })
         : new Response(JSON.stringify(value), {
