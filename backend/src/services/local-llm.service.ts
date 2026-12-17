@@ -2,6 +2,7 @@ import type { AppDb } from "../db/client.js";
 import { AppError } from "../utils/errors.js";
 import { localToday } from "../utils/dates.js";
 import { listAccounts } from "./account.service.js";
+import { buildChart, CHART_KINDS } from "./assistant-charts.js";
 import { fmtMoney, PERIOD_HELP, rangeOf, resolvePeriod } from "./assistant-periods.js";
 import type { AssistantChart, ResolvedPeriod, ToolContext } from "./assistant-types.js";
 import { overview, summarize } from "./analytics.service.js";
@@ -62,6 +63,8 @@ interface OpenAiChatResponse {
 }
 
 const MAX_TOOL_ROUNDS = 8;
+/** Charts one answer may carry. */
+const MAX_CHARTS = 3;
 const DISCOVERY_TIMEOUT_MS = 4000;
 const CHAT_TIMEOUT_MS = 120_000;
 /**
@@ -231,6 +234,25 @@ const TOOL_DEFINITIONS = [
           },
         },
         required: ["current", "previous"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "show_chart",
+      description:
+        "Show a chart under the answer, drawn by the app from the database. Use when the user asks to see, plot, chart or visualise something, or a breakdown over time would read better as a chart. Returns a short text version of what it shows.",
+      parameters: {
+        type: "object",
+        properties: {
+          kind: { type: "string", enum: [...CHART_KINDS], description: "Which chart" },
+          period: {
+            type: "string",
+            description: `${PERIOD_HELP} Optional: charts have sensible defaults.`,
+          },
+        },
+        required: ["kind"],
       },
     },
   },
@@ -407,6 +429,19 @@ export function executeReadOnlyTool(
       });
     }
 
+    case "show_chart": {
+      const { chart, summary } = buildChart(db, String(rawArgs.kind ?? ""), rawArgs.period);
+      if (ctx.charts.length >= MAX_CHARTS) {
+        return JSON.stringify({
+          note: `Chart limit reached: at most ${MAX_CHARTS} charts per answer. Not shown.`,
+          summary,
+        });
+      }
+      ctx.charts.push(chart);
+      ctx.periods.push(chart.period);
+      return summary;
+    }
+
     case "search_transactions": {
       const limit =
         typeof rawArgs.limit === "number" && Number.isFinite(rawArgs.limit)
@@ -538,6 +573,7 @@ export async function chatWithLocalLlm(
     `Today is ${localToday()}. Primary currency is ${settings.currency}.`,
     `Answer clearly and concisely using only verified figures from the context or read-only tools. Never invent numbers or transactions.`,
     `For dates, pass a period such as last_month or this_year (or a month as YYYY-MM) instead of working out dates yourself. To compare two periods, call compare_spending and quote its differences instead of subtracting. Say which period each figure covers.`,
+    `When the user asks to see, plot, chart or visualise something, or a breakdown over time would read better as a chart, call show_chart. Never write chart data or text charts yourself. Format answers with markdown: short paragraphs, bold for key figures, tables for lists of figures.`,
   ];
   if (settings.localLlmIncludeSummary) {
     systemParts.push(`Current financial overview:\n${buildFinancialSnapshot(db)}`);

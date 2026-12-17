@@ -436,6 +436,38 @@ describe("local LLM integration", () => {
         ["this month so far", "last month"],
       );
     });
+
+    it("returns charts a tool added, without sending them to the model", async () => {
+      const t = await twoMonths();
+      let calls = 0;
+      let secondBody = "";
+      const chartCall = (id: string, kind: string) => ({
+        id,
+        type: "function",
+        function: { name: "show_chart", arguments: JSON.stringify({ kind, period: "last_month" }) },
+      });
+      const result = await chatWithLocalLlm(
+        t.db,
+        [{ role: "user", content: "Chart my spending." }],
+        async (_input, init) => {
+          calls += 1;
+          if (calls === 1) {
+            return reply({
+              tool_calls: [
+                chartCall("a", "spending_by_category"),
+                chartCall("b", "spending_by_merchant"),
+              ],
+            });
+          }
+          secondBody = String(init?.body);
+          return reply({ content: "Here they are." });
+        },
+      );
+      assert.equal(result.charts.length, 2);
+      assert.equal(result.charts[0]!.title, "Spending by category · last month");
+      assert.ok(!secondBody.includes("valueMinor"));
+      assert.match(secondBody, /Food: 100\.00 USD/);
+    });
   });
 });
 
