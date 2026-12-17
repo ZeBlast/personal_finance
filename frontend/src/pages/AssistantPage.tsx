@@ -3,9 +3,21 @@ import { Bot, Lock, Plus, Send } from "lucide-react";
 import { Link } from "react-router-dom";
 import { AnswerChart } from "../components/assistant/AnswerChart";
 import { AnswerMarkdown } from "../components/assistant/AnswerMarkdown";
+import { ProposalCard } from "../components/assistant/ProposalCard";
+import { TransactionTable } from "../components/assistant/TransactionTable";
 import { buttonClass, primaryClass } from "../components/common/styles";
 import { useApi } from "../hooks/useApi";
-import { newChat, sendMessage, useAssistant, type AssistantMessage } from "../lib/assistantStore";
+import {
+  cancelProposal,
+  confirmProposal,
+  newChat,
+  sendMessage,
+  toggleProposalRow,
+  undoProposal,
+  useAssistant,
+  type AssistantMessage,
+  type AssistantState,
+} from "../lib/assistantStore";
 import { formatDay } from "../lib/time";
 import type { Settings } from "../types/api";
 
@@ -16,6 +28,8 @@ const STARTER_PROMPTS = [
   "How does this month's spending compare with last month?",
   "When will I reach my savings goals?",
   "How long would it take to pay off my cards with $200 extra a month?",
+  "Show my restaurant spending last month.",
+  "Put last month's restaurants under a new Food category.",
 ];
 
 /** Seconds since the reply was asked for, ticking while it is awaited. */
@@ -29,7 +43,13 @@ function useSecondsSince(startedAt: number | null): number {
   return startedAt === null ? 0 : Math.max(0, Math.floor((now - startedAt) / 1000));
 }
 
-function Message({ message }: { message: AssistantMessage }) {
+function Message({
+  message,
+  proposals,
+}: {
+  message: AssistantMessage;
+  proposals: AssistantState["proposals"];
+}) {
   if (message.role === "user") {
     return (
       <div className="flex justify-end">
@@ -47,6 +67,19 @@ function Message({ message }: { message: AssistantMessage }) {
         {message.charts?.map((chart, i) => (
           <AnswerChart key={i} chart={chart} />
         ))}
+        {message.tables?.map((table, i) => (
+          <TransactionTable key={i} table={table} />
+        ))}
+        {message.proposal && proposals[message.proposal.id] && (
+          <ProposalCard
+            proposal={message.proposal}
+            state={proposals[message.proposal.id]!}
+            onToggle={(key) => toggleProposalRow(message.proposal!.id, key)}
+            onConfirm={() => void confirmProposal(message.proposal!.id)}
+            onCancel={() => void cancelProposal(message.proposal!.id)}
+            onUndo={() => void undoProposal(message.proposal!.id)}
+          />
+        )}
         {/* The exact dates behind the answer: a wrong range is the likeliest mistake. */}
         {message.periods?.map((p) => (
           <p key={`${p.from}|${p.to}`} className="mt-1 text-xs text-slate-500 dark:text-slate-400">
@@ -61,7 +94,7 @@ function Message({ message }: { message: AssistantMessage }) {
 /** A conversation with the local model, kept while the app is open. */
 export function AssistantPage() {
   const settings = useApi<Settings>("/settings");
-  const { messages, sending, startedAt, error } = useAssistant();
+  const { messages, sending, startedAt, error, proposals } = useAssistant();
   const [draft, setDraft] = useState("");
   const seconds = useSecondsSince(startedAt);
   const endRef = useRef<HTMLDivElement>(null);
@@ -166,7 +199,7 @@ export function AssistantPage() {
           )}
 
           {messages.map((m, i) => (
-            <Message key={i} message={m} />
+            <Message key={i} message={m} proposals={proposals} />
           ))}
 
           {sending && (
