@@ -5,7 +5,14 @@ import { listAccounts } from "./account.service.js";
 import { evaluate } from "./assistant-calc.js";
 import { buildChart, CHART_KINDS } from "./assistant-charts.js";
 import { fmtMoney, PERIOD_HELP, rangeOf, resolvePeriod } from "./assistant-periods.js";
-import type { AssistantChart, ResolvedPeriod, ToolContext } from "./assistant-types.js";
+import { FILTER_SCHEMA, listMerchantsTool, showTransactionsTool } from "./assistant-select.js";
+import {
+  emptyContext,
+  type AssistantChart,
+  type AssistantTable,
+  type ResolvedPeriod,
+  type ToolContext,
+} from "./assistant-types.js";
 import { overview, summarize } from "./analytics.service.js";
 import {
   debtsTool,
@@ -44,6 +51,8 @@ export interface ChatResult {
   periods: ResolvedPeriod[];
   /** Charts the answer asked for, drawn by the page; never sent to the model. */
   charts: AssistantChart[];
+  /** Transaction tables the answer asked for, drawn by the page. */
+  tables: AssistantTable[];
 }
 
 interface OpenAiToolCall {
@@ -394,6 +403,35 @@ const TOOL_DEFINITIONS = [
   {
     type: "function" as const,
     function: {
+      name: "list_merchants",
+      description:
+        "List the merchants in a set of transactions with how many, the total and their categories. Use it to decide which merchants fit a description (such as restaurants) before showing or changing their transactions.",
+      parameters: {
+        type: "object",
+        properties: { filter: FILTER_SCHEMA },
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "show_transactions",
+      description:
+        "Show matching transactions to the user as a table under the answer. Use it whenever the user asks to see, show, list or bring up transactions.",
+      parameters: {
+        type: "object",
+        properties: {
+          filter: FILTER_SCHEMA,
+          title: { type: "string", description: "A short title for the table" },
+        },
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
       name: "get_debts",
       description:
         "List cards and loans with balance, APR and minimum, and how long payoff takes and the interest paid with only minimums and with an extra monthly payment.",
@@ -448,7 +486,7 @@ export function executeReadOnlyTool(
   db: AppDb,
   name: string,
   rawArgs: Record<string, unknown>,
-  ctx: ToolContext = { periods: [], charts: [] },
+  ctx: ToolContext = emptyContext(),
 ): string {
   const settings = getSettings(db);
   const currency = settings.currency;
@@ -667,6 +705,12 @@ export function executeReadOnlyTool(
     case "get_recurring":
       return recurringTool(db);
 
+    case "list_merchants":
+      return listMerchantsTool(db, rawArgs, ctx);
+
+    case "show_transactions":
+      return showTransactionsTool(db, rawArgs, ctx);
+
     case "get_debts":
       return debtsTool(db, rawArgs);
 
@@ -741,6 +785,7 @@ export async function chatWithLocalLlm(
     `Answer clearly and concisely using only verified figures from the context or read-only tools. Never invent numbers or transactions.`,
     `For dates, pass a period such as last_month or this_year (or a month as YYYY-MM) instead of working out dates yourself. To compare two periods, call compare_spending and quote its differences instead of subtracting. Say which period each figure covers.`,
     `When the user asks to see, plot, chart or visualise something, or a breakdown over time would read better as a chart, call show_chart. Never write chart data or text charts yourself. Use calculate for any arithmetic not already done by a tool. Format answers with markdown: short paragraphs, bold for key figures, tables for lists of figures.`,
+    `When the user asks to see, show, list or bring up transactions, call show_transactions instead of listing them yourself. To pick merchants that fit a description (such as restaurants), call list_merchants first and pass the exact names you chose.`,
     `For 'can I afford', 'what if' and 'when will I' questions, use the forecast, what-if, debt, safety-net and goal tools, and say which assumptions a projection makes.`,
   ];
   if (settings.localLlmIncludeSummary) {
@@ -753,7 +798,7 @@ export async function chatWithLocalLlm(
   ];
 
   const toolsUsed: string[] = [];
-  const ctx: ToolContext = { periods: [], charts: [] };
+  const ctx: ToolContext = emptyContext();
   let useTools = true;
 
   for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
@@ -791,6 +836,7 @@ export async function chatWithLocalLlm(
         toolsUsed: [...new Set(toolsUsed)],
         periods: distinctPeriods(ctx.periods),
         charts: ctx.charts,
+        tables: ctx.tables,
       };
     }
 
@@ -839,6 +885,7 @@ export async function chatWithLocalLlm(
     toolsUsed: [...new Set(toolsUsed)],
     periods: distinctPeriods(ctx.periods),
     charts: ctx.charts,
+    tables: ctx.tables,
   };
 }
 

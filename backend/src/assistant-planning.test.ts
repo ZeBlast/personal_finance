@@ -11,7 +11,7 @@ import {
 import type { ToolContext } from "./services/assistant-types.js";
 import { makeTestApp } from "./test-helpers.js";
 
-const ctx = (): ToolContext => ({ periods: [], charts: [] });
+const ctx = (): ToolContext => ({ periods: [], charts: [], tables: [] });
 
 describe("assistant planning tools", () => {
   const cleanups: Array<() => void> = [];

@@ -32,8 +32,29 @@ export type AssistantChart =
       points: Array<{ date: string; valueMinor: number }>;
     };
 
+/** One transaction as the chat shows it. Money out is negative, in minor units. */
+export interface TxRow {
+  id: number;
+  date: string;
+  merchant: string;
+  account: string;
+  category: string | null;
+  amountMinor: number;
+  currency: string;
+}
+
+/** Transactions shown in an answer: the first rows, and how many matched in all. */
+export interface AssistantTable {
+  title: string;
+  total: number;
+  rows: TxRow[];
+}
+
 /** What one chat collects from its tool calls, besides the text the model reads. */
 export interface ToolContext {
   periods: ResolvedPeriod[];
   charts: AssistantChart[];
+  tables: AssistantTable[];
 }
+
+export const emptyContext = (): ToolContext => ({ periods: [], charts: [], tables: [] });
