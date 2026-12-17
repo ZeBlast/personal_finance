@@ -17,13 +17,12 @@ import {
   Settings as SettingsIcon,
   type LucideIcon,
 } from "lucide-react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
 import { api } from "../../api/client";
 import { areas, migrateNavOrder } from "../../app/routes";
 import { useApi } from "../../hooks/useApi";
 import type { Settings } from "../../types/api";
 import { areaBadge, NavBadge, useBadges } from "./NavBadge";
-import { LocalAiDrawer } from "./LocalAiDrawer";
 import { SearchPalette } from "./SearchPalette";
 import { SyncControl } from "./SyncControl";
 
@@ -56,6 +55,7 @@ const ICONS: Record<string, LucideIcon> = {
   "/accounts": Landmark,
   "/reports": ChartPie,
   "/taxes": FileText,
+  "/assistant": Bot,
   "/sandbox": FlaskConical,
   "/settings": SettingsIcon,
 };
@@ -74,12 +74,17 @@ export function visibleRoutes<T extends { path: string }>(ordered: T[], hidden: 
   return ordered.filter((r) => !off.has(r.path));
 }
 
+/** The areas, leaving out the Assistant while Local AI is off. */
+export function assistantShown<T extends { path: string }>(all: T[], enabled: boolean): T[] {
+  return enabled ? all : all.filter((a) => a.path !== "/assistant");
+}
+
 const smallButton =
   "rounded px-1.5 text-slate-500 hover:bg-slate-200 hover:text-slate-800 disabled:opacity-30 disabled:hover:bg-transparent dark:hover:bg-slate-700 dark:hover:text-slate-100";
 
 export function Sidebar() {
   const [searching, setSearching] = useState(false);
-  const [aiOpen, setAiOpen] = useState(false);
+  const navigate = useNavigate();
   const settings = useApi<Settings>("/settings");
   const badges = useBadges();
   const [order, setOrder] = useState<string[] | null>(null);
@@ -88,7 +93,7 @@ export function Sidebar() {
   const [dragging, setDragging] = useState<number | null>(null);
   const [over, setOver] = useState<number | null>(null);
 
-  // Ctrl+K (or Cmd+K) opens the search from anywhere; Ctrl+J opens Local AI when enabled.
+  // Ctrl+K (or Cmd+K) opens the search from anywhere; Ctrl+J goes to the Assistant when enabled.
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
@@ -100,16 +105,21 @@ export function Sidebar() {
         settings.data?.localLlmEnabled
       ) {
         e.preventDefault();
-        setAiOpen((prev) => !prev);
+        navigate("/assistant");
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [settings.data?.localLlmEnabled]);
+  }, [settings.data?.localLlmEnabled, navigate]);
 
-  // The areas in the user's order (an order saved before the areas carries over).
+  // The areas in the user's order (an order saved before the areas carries over). The Assistant is
+  // there only while Local AI is on.
   const ordered = useMemo(
-    () => orderRoutes(areas, migrateNavOrder(order ?? settings.data?.navOrder ?? [])),
+    () =>
+      orderRoutes(
+        assistantShown(areas, Boolean(settings.data?.localLlmEnabled)),
+        migrateNavOrder(order ?? settings.data?.navOrder ?? []),
+      ),
     [order, settings.data],
   );
   const hiddenPaths = hidden ?? settings.data?.navHidden ?? [];
@@ -172,22 +182,6 @@ export function Sidebar() {
           Ctrl K
         </kbd>
       </button>
-      {settings.data?.localLlmEnabled && (
-        <button
-          type="button"
-          onClick={() => setAiOpen(true)}
-          className="mb-1 flex items-center justify-between rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-600 hover:border-slate-400 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300"
-        >
-          <span className="flex items-center gap-2">
-            <Bot aria-hidden="true" className="h-3.5 w-3.5 text-brand-600" />
-            Ask Local AI...
-          </span>
-          <kbd className="rounded border border-slate-300 px-1 text-[10px] dark:border-slate-600">
-            Ctrl J
-          </kbd>
-        </button>
-      )}
-
       {customizing ? (
         <div className="rounded-lg border border-brand-200 bg-white p-2 dark:border-brand-900 dark:bg-slate-900">
           <p className="px-1 pb-2 text-xs text-slate-600 dark:text-slate-300">
@@ -328,11 +322,6 @@ export function Sidebar() {
       )}
       <SyncControl />
       {searching && <SearchPalette onClose={() => setSearching(false)} />}
-      <LocalAiDrawer
-        open={aiOpen && Boolean(settings.data?.localLlmEnabled)}
-        model={settings.data?.localLlmModel ?? ""}
-        onClose={() => setAiOpen(false)}
-      />
     </nav>
   );
 }

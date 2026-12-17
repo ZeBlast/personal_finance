@@ -54,6 +54,7 @@ const SubscriptionsPage = lazyPage(() =>
   import("../pages/SubscriptionsPage").then((m) => m.SubscriptionsPage),
 );
 const TaxesPage = lazyPage(() => import("../pages/TaxesPage").then((m) => m.TaxesPage));
+const AssistantPage = lazyPage(() => import("../pages/AssistantPage").then((m) => m.AssistantPage));
 const TransactionsPage = lazyPage(() =>
   import("../pages/TransactionsPage").then((m) => m.TransactionsPage),
 );
@@ -159,6 +160,12 @@ export const areas: AppArea[] = [
     path: "/taxes",
     label: "Taxes",
     sections: [{ path: "/taxes", label: "Taxes", Page: TaxesPage }],
+  },
+  {
+    // Shown only while Local AI is on (the sidebar leaves it out otherwise).
+    path: "/assistant",
+    label: "Assistant",
+    sections: [{ path: "/assistant", label: "Assistant", Page: AssistantPage }],
   },
   {
     path: "/sandbox",

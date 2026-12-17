@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { areaOf, areas, LEGACY_PATHS, migrateNavOrder, routes } from "./routes";
 
 describe("navigation areas", () => {
-  it("has nine areas, and every page has one address", () => {
+  it("has ten areas, and every page has one address", () => {
     expect(areas.map((a) => a.label)).toEqual([
       "Dashboard",
       "Transactions",
@@ -11,6 +11,7 @@ describe("navigation areas", () => {
       "Accounts",
       "Reports",
       "Taxes",
+      "Assistant",
       "Calculator",
       "Settings",
     ]);

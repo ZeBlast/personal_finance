@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { moveItem, orderRoutes, visibleRoutes } from "./Sidebar";
+import { assistantShown, moveItem, orderRoutes, visibleRoutes } from "./Sidebar";
 
 const routes = [{ path: "/" }, { path: "/a" }, { path: "/b" }, { path: "/c" }];
 
@@ -31,5 +31,17 @@ describe("hidden sidebar pages", () => {
       "/c",
       "/settings",
     ]);
+  });
+});
+
+describe("the Assistant in the sidebar", () => {
+  const all = [{ path: "/" }, { path: "/taxes" }, { path: "/assistant" }, { path: "/settings" }];
+
+  it("is there while Local AI is on", () => {
+    expect(assistantShown(all, true).map((a) => a.path)).toContain("/assistant");
+  });
+
+  it("is left out while Local AI is off", () => {
+    expect(assistantShown(all, false).map((a) => a.path)).toEqual(["/", "/taxes", "/settings"]);
   });
 });
