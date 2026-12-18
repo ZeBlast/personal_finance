@@ -8,10 +8,10 @@ import {
   safetyNetTool,
   whatIfTool,
 } from "./services/assistant-planning.js";
-import type { ToolContext } from "./services/assistant-types.js";
+import { emptyContext, type ToolContext } from "./services/assistant-types.js";
 import { makeTestApp } from "./test-helpers.js";
 
-const ctx = (): ToolContext => ({ periods: [], charts: [] });
+const ctx = (): ToolContext => emptyContext();
 
 describe("assistant planning tools", () => {
   const cleanups: Array<() => void> = [];

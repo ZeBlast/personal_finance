@@ -79,6 +79,49 @@ export interface LocalLlmChatResponse {
   periods?: LocalLlmPeriod[];
   /** Charts the answer drew from the database (missing from an older backend). */
   charts?: AssistantChart[];
+  /** Transaction tables the answer asked for. */
+  tables?: AssistantTable[];
+  /** A change the answer suggests; nothing is written until the user confirms it. */
+  proposal?: AssistantProposal | null;
+}
+
+/** One transaction as the chat shows it; money out is negative, in minor units. */
+export interface TxRow {
+  id: number;
+  date: string;
+  merchant: string;
+  account: string;
+  category: string | null;
+  amountMinor: number;
+  currency: string;
+  notes: string | null;
+  transfer: boolean;
+}
+
+export interface AssistantTable {
+  title: string;
+  /** How many matched; `rows` holds the first of them. */
+  total: number;
+  rows: TxRow[];
+}
+
+export interface ProposalRow {
+  key: string;
+  before: TxRow | null;
+  after: TxRow | null;
+  /** Which fields change: category, merchant, notes, transfer, date, amount, account. */
+  changed: string[];
+}
+
+export interface AssistantProposal {
+  id: string;
+  action: "update" | "delete" | "add";
+  title: string;
+  newCategory: string | null;
+  rows: ProposalRow[];
+  blocked: Array<{ key: string; row: TxRow | null; reason: string }>;
+  /** Matching transactions already as asked, so left alone. */
+  unchanged: number;
 }
 
 /** A chart in an assistant answer; values are in minor units (cents). */

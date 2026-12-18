@@ -139,4 +139,48 @@ describe("the assistant page", () => {
     await ask("Hello");
     expect(await screen.findByRole("alert")).toBeTruthy();
   });
+
+  it("an answer with a proposal shows the card, and confirming makes the change", async () => {
+    const row = {
+      id: 7,
+      date: "2026-11-10",
+      merchant: "Chipotle",
+      account: "Checking",
+      category: null,
+      amountMinor: -1_250,
+      currency: "USD",
+      notes: null,
+      transfer: false,
+    };
+    const calls = fakeBackend({
+      "/settings": on,
+      "POST /local-llm/chat": {
+        ...reply,
+        reply: "Here is the change.",
+        charts: [],
+        periods: [],
+        tables: [{ title: "Matching", total: 1, rows: [row] }],
+        proposal: {
+          id: "p1",
+          action: "update",
+          title: "Change 1 transaction",
+          newCategory: "Food",
+          rows: [
+            { key: "7", before: row, after: { ...row, category: "Food" }, changed: ["category"] },
+          ],
+          blocked: [],
+          unchanged: 0,
+        },
+      },
+      "POST /assistant/changes/p1/apply": { status: "applied", changed: 1 },
+    });
+    showPage();
+    const user = await ask("Put Chipotle under Food");
+    expect(await screen.findByText("Matching")).toBeTruthy();
+    await user.click(await screen.findByRole("button", { name: "Confirm (1)" }));
+    expect(await screen.findByText("Done · 1 changed")).toBeTruthy();
+    expect(calls.find((c) => c.path === "/assistant/changes/p1/apply")?.body).toEqual({
+      exclude: [],
+    });
+  });
 });

@@ -13,6 +13,7 @@ import { dataRoutes } from "./routes/data.routes.js";
 import { healthRoutes } from "./routes/health.routes.js";
 import { insightsRoutes } from "./routes/insights.routes.js";
 import { investmentsRoutes } from "./routes/investments.routes.js";
+import { assistantChangesRoutes } from "./routes/assistant-changes.routes.js";
 import { localLlmRoutes } from "./routes/local-llm.routes.js";
 import { merchantsRoutes } from "./routes/merchants.routes.js";
 import { calendarRoutes } from "./routes/calendar.routes.js";
@@ -102,6 +103,7 @@ export function createApp({
   app.use("/api", healthRoutes(db, version));
   app.use("/api", settingsRoutes(db));
   app.use("/api", localLlmRoutes(db));
+  app.use("/api", assistantChangesRoutes(db));
   app.use("/api", plaidRoutes({ db, cipher, plaid, getGateway }));
   app.use("/api", accountsRoutes(db, cardPriceClient?.fetchImpl));
   app.use("/api", collectionPricesRoutes(db, cipher, cardPriceClient));

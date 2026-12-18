@@ -468,6 +468,39 @@ describe("local LLM integration", () => {
       assert.ok(!secondBody.includes("valueMinor"));
       assert.match(secondBody, /Food: 100\.00 USD/);
     });
+
+    it("returns a transaction table a tool added", async () => {
+      const t = await twoMonths();
+      let calls = 0;
+      const result = await chatWithLocalLlm(
+        t.db,
+        [{ role: "user", content: "Show last month's transactions." }],
+        async () => {
+          calls += 1;
+          if (calls === 1) {
+            return reply({
+              tool_calls: [
+                {
+                  id: "a",
+                  type: "function",
+                  function: {
+                    name: "show_transactions",
+                    arguments: JSON.stringify({
+                      filter: { period: "last_month" },
+                      title: "Last month",
+                    }),
+                  },
+                },
+              ],
+            });
+          }
+          return reply({ content: "Here they are." });
+        },
+      );
+      assert.equal(result.tables.length, 1);
+      assert.equal(result.tables[0]!.title, "Last month");
+      assert.ok(result.tables[0]!.total > 0);
+    });
   });
 });
 

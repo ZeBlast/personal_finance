@@ -2,7 +2,15 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fakeBackend } from "../test/fakeBackend";
-import { newChat, resetAssistantForTests, sendMessage, useAssistant } from "./assistantStore";
+import {
+  confirmProposal,
+  newChat,
+  resetAssistantForTests,
+  sendMessage,
+  toggleProposalRow,
+  undoProposal,
+  useAssistant,
+} from "./assistantStore";
 
 const reply = {
   reply: "You spent **$120**.",
@@ -25,7 +33,14 @@ describe("assistant conversation store", () => {
     const { result } = renderHook(() => useAssistant());
     expect(result.current.messages).toEqual([
       { role: "user", content: "How much did I spend?" },
-      { role: "assistant", content: reply.reply, periods: reply.periods, charts: [] },
+      {
+        role: "assistant",
+        content: reply.reply,
+        periods: reply.periods,
+        charts: [],
+        tables: [],
+        proposal: null,
+      },
     ]);
     expect(result.current.sending).toBe(false);
     expect(calls[0]!.body).toEqual({
@@ -86,5 +101,69 @@ describe("assistant conversation store", () => {
     const calls = fakeBackend({ "POST /local-llm/chat": reply });
     await sendMessage("   ");
     expect(calls).toEqual([]);
+  });
+
+  const proposal = (id: string) => ({
+    id,
+    action: "update",
+    title: "Change 2 transactions",
+    newCategory: "Food",
+    rows: [
+      { key: "1", before: null, after: null, changed: ["category"] },
+      { key: "2", before: null, after: null, changed: ["category"] },
+    ],
+    blocked: [],
+    unchanged: 0,
+  });
+  const withProposal = (id: string) => ({ ...reply, reply: "Here it is.", proposal: proposal(id) });
+  const current = () => renderHook(() => useAssistant()).result.current;
+
+  it("confirm sends the left-out rows and records the result", async () => {
+    const calls = fakeBackend({
+      "POST /local-llm/chat": withProposal("p1"),
+      "POST /assistant/changes/p1/apply": { status: "applied", changed: 1 },
+      "POST /assistant/changes/p1/undo": { status: "undone", changed: 1 },
+    });
+    await sendMessage("Recategorize");
+    expect(current().proposals["p1"]).toEqual({ status: "pending", excluded: [], error: null });
+    toggleProposalRow("p1", "2");
+    await confirmProposal("p1");
+    expect(calls.find((c) => c.path.endsWith("/apply"))?.body).toEqual({ exclude: ["2"] });
+    expect(current().proposals["p1"]).toMatchObject({ status: "applied", changed: 1, error: null });
+    await undoProposal("p1");
+    expect(current().proposals["p1"]?.status).toBe("undone");
+  });
+
+  it("a newer proposal replaces the pending one", async () => {
+    let n = 0;
+    fakeBackend({ "POST /local-llm/chat": () => withProposal(`p${++n}`) });
+    await sendMessage("First");
+    await sendMessage("Actually, not Chipotle");
+    expect(current().proposals["p1"]?.status).toBe("replaced");
+    expect(current().proposals["p2"]?.status).toBe("pending");
+  });
+
+  it("the outcome is told to the model next turn", async () => {
+    const calls = fakeBackend({
+      "POST /local-llm/chat": withProposal("p1"),
+      "POST /assistant/changes/p1/apply": { status: "applied", changed: 2 },
+    });
+    await sendMessage("Recategorize");
+    await confirmProposal("p1");
+    await sendMessage("Thanks");
+    const last = calls.filter((c) => c.path === "/local-llm/chat").at(-1)!.body as {
+      messages: Array<{ role: string; content: string }>;
+    };
+    expect(last.messages[1]!.content).toBe(
+      "Here it is.\n\n[The user confirmed this change: 2 transactions changed.]",
+    );
+  });
+
+  it("an apply error keeps it pending with the message", async () => {
+    fakeBackend({ "POST /local-llm/chat": withProposal("p1") });
+    await sendMessage("Recategorize");
+    await confirmProposal("p1");
+    expect(current().proposals["p1"]?.status).toBe("pending");
+    expect(current().proposals["p1"]?.error).toMatch(/No fake/);
   });
 });

@@ -1,6 +1,13 @@
 import { useSyncExternalStore } from "react";
 import { api, errorMessage } from "../api/client";
-import type { AssistantChart, LocalLlmChatResponse, LocalLlmPeriod } from "../types/api";
+import { clearApiCache } from "../hooks/useApi";
+import type {
+  AssistantChart,
+  AssistantProposal,
+  AssistantTable,
+  LocalLlmChatResponse,
+  LocalLlmPeriod,
+} from "../types/api";
 
 /**
  * The assistant conversation, kept in memory for as long as the app is open: leaving the page and
@@ -12,6 +19,19 @@ export interface AssistantMessage {
   content: string;
   periods?: LocalLlmPeriod[];
   charts?: AssistantChart[];
+  tables?: AssistantTable[];
+  proposal?: AssistantProposal | null;
+}
+
+export type ProposalStatus =
+  "pending" | "applying" | "applied" | "cancelled" | "replaced" | "undoing" | "undone";
+
+/** Where a suggested change stands, and which of its rows the user left out. */
+export interface ProposalState {
+  status: ProposalStatus;
+  excluded: string[];
+  changed?: number;
+  error: string | null;
 }
 
 export interface AssistantState {
@@ -20,9 +40,16 @@ export interface AssistantState {
   /** When the reply being waited for was asked for (ms since epoch), for the waiting line. */
   startedAt: number | null;
   error: string | null;
+  proposals: Record<string, ProposalState>;
 }
 
-const EMPTY: AssistantState = { messages: [], sending: false, startedAt: null, error: null };
+const EMPTY: AssistantState = {
+  messages: [],
+  sending: false,
+  startedAt: null,
+  error: null,
+  proposals: {},
+};
 
 let state: AssistantState = EMPTY;
 /** Bumped by a new chat, so a reply to the chat that was cleared is dropped. */
@@ -45,31 +72,69 @@ export function useAssistant(): AssistantState {
   return useSyncExternalStore(subscribe, snapshot, snapshot);
 }
 
+function setProposal(id: string, next: Partial<ProposalState>): void {
+  const current = state.proposals[id];
+  if (!current) return;
+  update({ proposals: { ...state.proposals, [id]: { ...current, ...next } } });
+}
+
+/** What happened to an answer's suggested change, told to the model with the answer's text. */
+function outcomeNote(message: AssistantMessage): string {
+  const p = message.proposal && state.proposals[message.proposal.id];
+  if (!p) return "";
+  switch (p.status) {
+    case "applied":
+      return `\n\n[The user confirmed this change: ${p.changed ?? 0} transactions changed.]`;
+    case "cancelled":
+      return "\n\n[The user cancelled this change.]";
+    case "undone":
+      return "\n\n[The user confirmed this change, then undid it.]";
+    case "pending":
+      return "\n\n[The user has not confirmed or cancelled this change.]";
+    default:
+      return "";
+  }
+}
+
 /** Asks the local model, with the conversation so far. Ignored while a reply is awaited. */
 export async function sendMessage(text: string): Promise<void> {
   const content = text.trim();
   if (!content || state.sending) return;
   const mine = generation;
-  const messages: AssistantMessage[] = [...state.messages, { role: "user", content }];
-  update({ messages, sending: true, startedAt: Date.now(), error: null });
+  const history = [...state.messages, { role: "user" as const, content }];
+  const turns = history.map((m) => ({
+    role: m.role,
+    content: m.role === "assistant" ? m.content + outcomeNote(m) : m.content,
+  }));
+  update({ messages: history, sending: true, startedAt: Date.now(), error: null });
   try {
     const res = await api<LocalLlmChatResponse>("/local-llm/chat", {
       method: "POST",
-      body: JSON.stringify({
-        messages: messages.map((m) => ({ role: m.role, content: m.content })),
-      }),
+      body: JSON.stringify({ messages: turns }),
     });
     if (mine !== generation) return;
+    const proposal = res.proposal ?? null;
+    const proposals = { ...state.proposals };
+    if (proposal) {
+      // Only one suggestion is live: the backend has replaced any older one still waiting.
+      for (const [id, p] of Object.entries(proposals)) {
+        if (p.status === "pending") proposals[id] = { ...p, status: "replaced", error: null };
+      }
+      proposals[proposal.id] = { status: "pending", excluded: [], error: null };
+    }
     update({
       messages: [
-        ...messages,
+        ...history,
         {
           role: "assistant",
           content: res.reply,
           periods: res.periods ?? [],
           charts: res.charts ?? [],
+          tables: res.tables ?? [],
+          proposal,
         },
       ],
+      proposals,
       sending: false,
       startedAt: null,
     });
@@ -82,6 +147,45 @@ export async function sendMessage(text: string): Promise<void> {
     });
   }
 }
+
+/** Leaves a row of a suggested change out, or puts it back. */
+export function toggleProposalRow(id: string, key: string): void {
+  const p = state.proposals[id];
+  if (!p || p.status !== "pending") return;
+  const excluded = p.excluded.includes(key)
+    ? p.excluded.filter((k) => k !== key)
+    : [...p.excluded, key];
+  setProposal(id, { excluded });
+}
+
+async function act(
+  id: string,
+  path: "apply" | "cancel" | "undo",
+  from: ProposalStatus,
+  during: ProposalStatus,
+  to: ProposalStatus,
+): Promise<void> {
+  const p = state.proposals[id];
+  if (!p || p.status !== from) return;
+  const mine = generation;
+  setProposal(id, { status: during, error: null });
+  try {
+    const res = await api<{ status: string; changed: number }>(`/assistant/changes/${id}/${path}`, {
+      method: "POST",
+      body: JSON.stringify(path === "apply" ? { exclude: p.excluded } : {}),
+    });
+    if (mine !== generation) return;
+    if (path !== "cancel") clearApiCache();
+    setProposal(id, { status: to, changed: path === "cancel" ? p.changed : res.changed });
+  } catch (e) {
+    if (mine !== generation) return;
+    setProposal(id, { status: from, error: errorMessage(e, "That did not work.") });
+  }
+}
+
+export const confirmProposal = (id: string) => act(id, "apply", "pending", "applying", "applied");
+export const cancelProposal = (id: string) => act(id, "cancel", "pending", "applying", "cancelled");
+export const undoProposal = (id: string) => act(id, "undo", "applied", "undoing", "undone");
 
 /** Starts over; a reply still on its way to the old chat is dropped. */
 export function newChat(): void {

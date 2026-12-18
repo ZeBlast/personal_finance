@@ -5,7 +5,21 @@ import { listAccounts } from "./account.service.js";
 import { evaluate } from "./assistant-calc.js";
 import { buildChart, CHART_KINDS } from "./assistant-charts.js";
 import { fmtMoney, PERIOD_HELP, rangeOf, resolvePeriod } from "./assistant-periods.js";
-import type { AssistantChart, ResolvedPeriod, ToolContext } from "./assistant-types.js";
+import { proposeChange } from "./assistant-changes.js";
+import {
+  FILTER_SCHEMA,
+  listMerchantsTool,
+  rowForModel,
+  showTransactionsTool,
+} from "./assistant-select.js";
+import {
+  emptyContext,
+  type AssistantChart,
+  type AssistantProposal,
+  type AssistantTable,
+  type ResolvedPeriod,
+  type ToolContext,
+} from "./assistant-types.js";
 import { overview, summarize } from "./analytics.service.js";
 import {
   debtsTool,
@@ -44,6 +58,10 @@ export interface ChatResult {
   periods: ResolvedPeriod[];
   /** Charts the answer asked for, drawn by the page; never sent to the model. */
   charts: AssistantChart[];
+  /** Transaction tables the answer asked for, drawn by the page. */
+  tables: AssistantTable[];
+  /** A change the answer suggests; nothing is written until the user confirms it on the page. */
+  proposal: AssistantProposal | null;
 }
 
 interface OpenAiToolCall {
@@ -394,6 +412,93 @@ const TOOL_DEFINITIONS = [
   {
     type: "function" as const,
     function: {
+      name: "propose_change",
+      description:
+        "Suggest a change to transactions: update fields, delete, or add. Nothing is written: the user sees a preview with Confirm and Cancel. Use it for every request to recategorize, rename, move, edit, delete or add transactions. If the user refines the request, call it again with the new change.",
+      parameters: {
+        type: "object",
+        properties: {
+          action: { type: "string", enum: ["update", "delete", "add"] },
+          filter: { ...FILTER_SCHEMA, description: "update and delete: which transactions" },
+          set: {
+            type: "object",
+            description: "update: the new values (leave out what stays the same)",
+            properties: {
+              category: {
+                type: "string",
+                description: 'Category name; a new name creates it; "Uncategorized" clears it',
+              },
+              merchant: { type: "string", description: "Merchant name to show" },
+              notes: { type: "string" },
+              is_transfer: { type: "boolean", description: "Between the user's own accounts" },
+              date: { type: "string", description: "YYYY-MM-DD (hand-entered only)" },
+              amount: { type: "number", description: "Dollars, positive (hand-entered only)" },
+              direction: {
+                type: "string",
+                enum: ["in", "out"],
+                description: "(hand-entered only)",
+              },
+              account: {
+                type: "string",
+                description: "Account name to move to (hand-entered only)",
+              },
+            },
+          },
+          transactions: {
+            type: "array",
+            description: "add: the transactions to enter (at most 50)",
+            items: {
+              type: "object",
+              properties: {
+                date: { type: "string", description: "YYYY-MM-DD" },
+                merchant: { type: "string" },
+                amount: { type: "number", description: "Dollars, positive" },
+                direction: { type: "string", enum: ["in", "out"] },
+                account: { type: "string", description: "Account name" },
+                category: { type: "string" },
+                notes: { type: "string" },
+              },
+              required: ["date", "merchant", "amount", "direction", "account"],
+            },
+          },
+        },
+        required: ["action"],
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "list_merchants",
+      description:
+        "List the merchants in a set of transactions with how many, the total and their categories. Use it to decide which merchants fit a description (such as restaurants) before showing or changing their transactions.",
+      parameters: {
+        type: "object",
+        properties: { filter: FILTER_SCHEMA },
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "show_transactions",
+      description:
+        "Show matching transactions to the user as a table under the answer. Use it whenever the user asks to see, show, list or bring up transactions.",
+      parameters: {
+        type: "object",
+        properties: {
+          filter: FILTER_SCHEMA,
+          title: { type: "string", description: "A short title for the table" },
+        },
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
       name: "get_debts",
       description:
         "List cards and loans with balance, APR and minimum, and how long payoff takes and the interest paid with only minimums and with an extra monthly payment.",
@@ -448,7 +553,7 @@ export function executeReadOnlyTool(
   db: AppDb,
   name: string,
   rawArgs: Record<string, unknown>,
-  ctx: ToolContext = { periods: [], charts: [] },
+  ctx: ToolContext = emptyContext(),
 ): string {
   const settings = getSettings(db);
   const currency = settings.currency;
@@ -667,6 +772,34 @@ export function executeReadOnlyTool(
     case "get_recurring":
       return recurringTool(db);
 
+    case "propose_change": {
+      const p = proposeChange(db, rawArgs);
+      ctx.proposal = p;
+      return JSON.stringify({
+        status:
+          p.rows.length === 0
+            ? "Nothing can be changed as asked; explain why from the reasons. Nothing has changed."
+            : "Nothing has changed yet: the page shows this change to the user, who will press Confirm or Cancel. Do not say it is done.",
+        title: p.title,
+        newCategory: p.newCategory,
+        willChange: p.rows.length,
+        alreadyAsAsked: p.unchanged,
+        cannotChange: p.blocked.length,
+        reasons: [...new Set(p.blocked.map((b) => b.reason))].slice(0, 5),
+        firstRows: p.rows.slice(0, 10).map((r) => ({
+          before: r.before && rowForModel(r.before),
+          after: r.after && rowForModel(r.after),
+          changes: r.changed,
+        })),
+      });
+    }
+
+    case "list_merchants":
+      return listMerchantsTool(db, rawArgs, ctx);
+
+    case "show_transactions":
+      return showTransactionsTool(db, rawArgs, ctx);
+
     case "get_debts":
       return debtsTool(db, rawArgs);
 
@@ -741,6 +874,8 @@ export async function chatWithLocalLlm(
     `Answer clearly and concisely using only verified figures from the context or read-only tools. Never invent numbers or transactions.`,
     `For dates, pass a period such as last_month or this_year (or a month as YYYY-MM) instead of working out dates yourself. To compare two periods, call compare_spending and quote its differences instead of subtracting. Say which period each figure covers.`,
     `When the user asks to see, plot, chart or visualise something, or a breakdown over time would read better as a chart, call show_chart. Never write chart data or text charts yourself. Use calculate for any arithmetic not already done by a tool. Format answers with markdown: short paragraphs, bold for key figures, tables for lists of figures.`,
+    `When the user asks to see, show, list or bring up transactions, call show_transactions instead of listing them yourself. To pick merchants that fit a description (such as restaurants), call list_merchants first and pass the exact names you chose.`,
+    `To change, move, delete or add transactions, call propose_change. It never writes anything: the user confirms or cancels on the page. Never say a change was made. Bank transactions can only have their category, merchant name, notes and transfer flag changed. A note such as [The user confirmed: …] in an earlier answer tells you what happened to that change.`,
     `For 'can I afford', 'what if' and 'when will I' questions, use the forecast, what-if, debt, safety-net and goal tools, and say which assumptions a projection makes.`,
   ];
   if (settings.localLlmIncludeSummary) {
@@ -753,7 +888,7 @@ export async function chatWithLocalLlm(
   ];
 
   const toolsUsed: string[] = [];
-  const ctx: ToolContext = { periods: [], charts: [] };
+  const ctx: ToolContext = emptyContext();
   let useTools = true;
 
   for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
@@ -791,6 +926,8 @@ export async function chatWithLocalLlm(
         toolsUsed: [...new Set(toolsUsed)],
         periods: distinctPeriods(ctx.periods),
         charts: ctx.charts,
+        tables: ctx.tables,
+        proposal: ctx.proposal,
       };
     }
 
@@ -839,6 +976,8 @@ export async function chatWithLocalLlm(
     toolsUsed: [...new Set(toolsUsed)],
     periods: distinctPeriods(ctx.periods),
     charts: ctx.charts,
+    tables: ctx.tables,
+    proposal: ctx.proposal,
   };
 }
 
