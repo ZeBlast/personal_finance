@@ -165,7 +165,7 @@ export function AssistantPage() {
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6">
-        <div className="mx-auto max-w-3xl space-y-6 text-sm">
+        <div className="mx-auto max-w-6xl space-y-6 text-base">
           {!model && (
             <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
               Choose a local model in{" "}
@@ -223,7 +223,7 @@ export function AssistantPage() {
         onSubmit={onSubmit}
         className="border-t border-slate-200 px-6 py-3 dark:border-slate-700"
       >
-        <div className="mx-auto flex max-w-3xl items-end gap-2">
+        <div className="mx-auto flex max-w-6xl items-end gap-2">
           <textarea
             ref={inputRef}
             aria-label="Your question"
@@ -233,7 +233,7 @@ export function AssistantPage() {
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={onKeyDown}
             placeholder="Ask about your money… (Enter sends, Shift+Enter for a new line)"
-            className="max-h-48 min-h-[2.75rem] flex-1 resize-y rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-brand-500 focus:outline-none dark:border-slate-600 dark:bg-slate-900"
+            className="max-h-48 min-h-[2.75rem] flex-1 resize-y rounded-lg border border-slate-300 bg-white px-3 py-2 text-base focus:border-brand-500 focus:outline-none dark:border-slate-600 dark:bg-slate-900"
           />
           <button
             type="submit"
