@@ -337,6 +337,11 @@ export function proposeChange(
     rows,
     blocked,
     unchanged,
+    request: JSON.stringify(
+      action === "add"
+        ? { action, transactions: args.transactions }
+        : { action, filter: args.filter, ...(action === "update" ? { set: args.set } : {}) },
+    ),
   };
   for (const stored of proposals.values()) {
     if (stored.status === "pending") stored.status = "replaced";

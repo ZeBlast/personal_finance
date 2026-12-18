@@ -114,6 +114,7 @@ describe("assistant conversation store", () => {
     ],
     blocked: [],
     unchanged: 0,
+    request: '{"action":"update","filter":{"merchants":["Chipotle"]},"set":{"category":"Food"}}',
   });
   const withProposal = (id: string) => ({ ...reply, reply: "Here it is.", proposal: proposal(id) });
   const current = () => renderHook(() => useAssistant()).result.current;
@@ -155,8 +156,21 @@ describe("assistant conversation store", () => {
       messages: Array<{ role: string; content: string }>;
     };
     expect(last.messages[1]!.content).toBe(
-      "Here it is.\n\n[The user confirmed this change: 2 transactions changed.]",
+      "Here it is.\n\n" +
+        '[The change you suggested: {"action":"update","filter":{"merchants":["Chipotle"]},"set":{"category":"Food"}}]\n' +
+        "[The user confirmed this change: 2 transactions changed.]",
     );
+  });
+
+  it("a pending change is sent back with its exact request, to refine from", async () => {
+    const calls = fakeBackend({ "POST /local-llm/chat": withProposal("p1") });
+    await sendMessage("Put restaurants under Food");
+    await sendMessage("Include October too");
+    const last = calls.filter((c) => c.path === "/local-llm/chat").at(-1)!.body as {
+      messages: Array<{ role: string; content: string }>;
+    };
+    expect(last.messages[1]!.content).toContain('"merchants":["Chipotle"]');
+    expect(last.messages[1]!.content).toContain("has not confirmed or cancelled");
   });
 
   it("an apply error keeps it pending with the message", async () => {

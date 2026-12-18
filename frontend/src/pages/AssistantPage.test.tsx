@@ -82,6 +82,15 @@ describe("the assistant page", () => {
     expect(screen.getByText("Spending by category · last month")).toBeTruthy();
   });
 
+  it("the conversation anchors positioned content, so scrolling it never moves the window", async () => {
+    // Hidden labels (sr-only) are positioned absolutely; without an anchor here they belong to the
+    // app's frame, and scrolling to the newest message then pushes the whole window, sidebar too.
+    fakeBackend({ "/settings": on });
+    showPage();
+    const conversation = await screen.findByTestId("conversation");
+    expect(conversation.className.split(" ")).toContain("relative");
+  });
+
   it("New chat clears the conversation", async () => {
     fakeBackend({ "/settings": on, "POST /local-llm/chat": reply });
     showPage();
@@ -170,6 +179,7 @@ describe("the assistant page", () => {
           ],
           blocked: [],
           unchanged: 0,
+          request: "{}",
         },
       },
       "POST /assistant/changes/p1/apply": { status: "applied", changed: 1 },

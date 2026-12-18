@@ -79,6 +79,12 @@ describe("assistant change proposals", () => {
     assert.throws(() => applyProposal(t.db, p.id, []), /already/);
   });
 
+  it("keeps the request it was made from, so a refinement can start from it", async () => {
+    const { t } = await app();
+    const p = proposeChange(t.db, toFood);
+    assert.deepEqual(JSON.parse(p.request), toFood);
+  });
+
   it("rows can be left out", async () => {
     const { t, chipotle, olive } = await app();
     const p = proposeChange(t.db, toFood);

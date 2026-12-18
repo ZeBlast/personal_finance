@@ -414,7 +414,7 @@ const TOOL_DEFINITIONS = [
     function: {
       name: "propose_change",
       description:
-        "Suggest a change to transactions: update fields, delete, or add. Nothing is written: the user sees a preview with Confirm and Cancel. Use it for every request to recategorize, rename, move, edit, delete or add transactions. If the user refines the request, call it again with the new change.",
+        "Suggest a change to transactions: update fields, delete, or add. Nothing is written: the user sees a preview with Confirm and Cancel. Use it for every request to recategorize, rename, move, edit, delete or add transactions. If the user refines the request (for example adds a month, or drops a merchant), call it again starting from the earlier request shown as [The change you suggested: …], changing only what the user asked: keep its merchants, categories and other filters. To widen the dates, set from and to to cover the whole range; if the merchants were picked by kind (such as restaurants), call list_merchants for the added dates and add the ones of that kind.",
       parameters: {
         type: "object",
         properties: {
@@ -875,7 +875,7 @@ export async function chatWithLocalLlm(
     `For dates, pass a period such as last_month or this_year (or a month as YYYY-MM) instead of working out dates yourself. To compare two periods, call compare_spending and quote its differences instead of subtracting. Say which period each figure covers.`,
     `When the user asks to see, plot, chart or visualise something, or a breakdown over time would read better as a chart, call show_chart. Never write chart data or text charts yourself. Use calculate for any arithmetic not already done by a tool. Format answers with markdown: short paragraphs, bold for key figures, tables for lists of figures.`,
     `When the user asks to see, show, list or bring up transactions, call show_transactions instead of listing them yourself. To pick merchants that fit a description (such as restaurants), call list_merchants first and pass the exact names you chose.`,
-    `To change, move, delete or add transactions, call propose_change. It never writes anything: the user confirms or cancels on the page. Never say a change was made. Bank transactions can only have their category, merchant name, notes and transfer flag changed. A note such as [The user confirmed: …] in an earlier answer tells you what happened to that change.`,
+    `To change, move, delete or add transactions, call propose_change. It never writes anything: the user confirms or cancels on the page. Never say a change was made. Bank transactions can only have their category, merchant name, notes and transfer flag changed. After an earlier answer, [The change you suggested: …] is the exact request you made, and a note such as [The user confirmed: …] tells you what happened to it.`,
     `For 'can I afford', 'what if' and 'when will I' questions, use the forecast, what-if, debt, safety-net and goal tools, and say which assumptions a projection makes.`,
   ];
   if (settings.localLlmIncludeSummary) {

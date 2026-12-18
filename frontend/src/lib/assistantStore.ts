@@ -81,16 +81,24 @@ function setProposal(id: string, next: Partial<ProposalState>): void {
 /** What happened to an answer's suggested change, told to the model with the answer's text. */
 function outcomeNote(message: AssistantMessage): string {
   const p = message.proposal && state.proposals[message.proposal.id];
-  if (!p) return "";
+  if (!p || !message.proposal) return "";
+  const status = statusNote(p);
+  if (!status) return "";
+  // The exact request, so a follow-up such as "include October too" refines it instead of
+  // rebuilding it from the reply's wording and losing the merchants it picked.
+  return `\n\n[The change you suggested: ${message.proposal.request}]\n${status}`;
+}
+
+function statusNote(p: ProposalState): string {
   switch (p.status) {
     case "applied":
-      return `\n\n[The user confirmed this change: ${p.changed ?? 0} transactions changed.]`;
+      return `[The user confirmed this change: ${p.changed ?? 0} transactions changed.]`;
     case "cancelled":
-      return "\n\n[The user cancelled this change.]";
+      return "[The user cancelled this change.]";
     case "undone":
-      return "\n\n[The user confirmed this change, then undid it.]";
+      return "[The user confirmed this change, then undid it.]";
     case "pending":
-      return "\n\n[The user has not confirmed or cancelled this change.]";
+      return "[The user has not confirmed or cancelled this change.]";
     default:
       return "";
   }
