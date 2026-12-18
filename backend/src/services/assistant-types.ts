@@ -72,6 +72,8 @@ export interface AssistantProposal {
   blocked: ProposalBlocked[];
   /** Matching transactions that are already as asked, so are left alone. */
   unchanged: number;
+  /** The exact request (action, filter, set or transactions) as JSON, so a refinement starts from it. */
+  request: string;
 }
 
 /** Transactions shown in an answer: the first rows, and how many matched in all. */

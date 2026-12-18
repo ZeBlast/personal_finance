@@ -122,6 +122,8 @@ export interface AssistantProposal {
   blocked: Array<{ key: string; row: TxRow | null; reason: string }>;
   /** Matching transactions already as asked, so left alone. */
   unchanged: number;
+  /** The exact request (action, filter, set or transactions) as JSON, so a refinement starts from it. */
+  request: string;
 }
 
 /** A chart in an assistant answer; values are in minor units (cents). */

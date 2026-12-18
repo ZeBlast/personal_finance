@@ -42,6 +42,7 @@ const proposal: AssistantProposal = {
     { key: "3", row: row(3, "Bank Cafe", null), reason: "A bank transaction cannot be deleted." },
   ],
   unchanged: 1,
+  request: "{}",
 };
 
 function show(state: Partial<ProposalState> = {}) {

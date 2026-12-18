@@ -164,7 +164,7 @@ export function AssistantPage() {
         </button>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6">
+      <div data-testid="conversation" className="relative min-h-0 flex-1 overflow-y-auto px-6 py-6">
         <div className="mx-auto max-w-6xl space-y-6 text-base">
           {!model && (
             <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
