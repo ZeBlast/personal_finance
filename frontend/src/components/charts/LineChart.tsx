@@ -16,6 +16,13 @@ export interface LinePoint {
   value: number;
 }
 
+/** Two of the lines that mark a range (low and high): the area between them is shaded. */
+export interface LineBand {
+  low: string;
+  high: string;
+  color: string;
+}
+
 export interface LineSeries {
   key: string;
   label: string;
@@ -130,8 +137,10 @@ const ChartBody = memo(function ChartBody({
   gapDays,
   showDots,
   labelClass,
+  band,
 }: {
   labelClass: string;
+  band: LineBand | undefined;
   /** The exact figure, for when the short axis labels cannot tell the gridlines apart. */
   full: (value: number) => string;
   shown: LineSeries[];
@@ -144,8 +153,21 @@ const ChartBody = memo(function ChartBody({
   // Short labels that come out the same for different gridlines say nothing: use the full figures.
   const short = gridValues.map(axis);
   const labels = new Set(short).size === short.length ? short : gridValues.map(full);
+  // The range between the band's low and high lines, as one shape: along the top, back along the bottom.
+  const bandLow = band ? layout.lookup.get(band.low)?.points : undefined;
+  const bandHigh = band ? layout.lookup.get(band.high)?.points : undefined;
+  const bandPath =
+    bandLow && bandHigh && bandLow.length > 1 && bandHigh.length > 1
+      ? `M${[...bandHigh, ...[...bandLow].reverse()]
+          .map((p) => `${x(dayMs(p.date)).toFixed(1)},${y(p.value).toFixed(1)}`)
+          .join("L")}Z`
+      : "";
+  const edge = (key: string) => band !== undefined && (key === band.low || key === band.high);
   return (
     <>
+      {band && bandPath && (
+        <path d={bandPath} className="pf-fade-in" fill={band.color} fillOpacity={0.14} />
+      )}
       {gridValues.map((value, i) => (
         <g key={value}>
           <line
@@ -180,11 +202,14 @@ const ChartBody = memo(function ChartBody({
             {solid && (
               <path
                 d={solid}
-                pathLength={1}
-                className="pf-draw"
+                // A dashed edge fades in: the drawing-in animation would replace its dashes.
+                pathLength={edge(s.key) ? undefined : 1}
+                className={edge(s.key) ? "pf-fade-in" : "pf-draw"}
                 fill="none"
                 stroke={s.color}
-                strokeWidth="2"
+                // The edges of a range are drawn lighter than the line through its middle.
+                strokeWidth={edge(s.key) ? 1.25 : 2}
+                strokeDasharray={edge(s.key) ? "4 4" : undefined}
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
@@ -257,8 +282,11 @@ export function LineChart({
   dots,
   maxHeight,
   drawToWidth = true,
+  band,
 }: {
   series: LineSeries[];
+  /** Shade the area between two of the lines, for a range such as low and high growth. */
+  band?: LineBand;
   /**
    * Draw at the real width in pixels rather than scaling one drawing up or down, so its text and
    * lines stay the same size however wide it is. Its height then follows, within limits. On unless
@@ -418,6 +446,7 @@ export function LineChart({
             full={format}
             gapDays={gapDays}
             showDots={showDots}
+            band={band}
             labelClass={drawToWidth ? "fill-slate-500 text-[11px]" : "fill-slate-500 text-[9px]"}
           />
           {hoverDate !== null && (
