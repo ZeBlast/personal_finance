@@ -46,8 +46,10 @@ export function CashFlowPage() {
           <button
             type="button"
             aria-label="Next month"
+            // Months still to come have nothing to show yet.
+            disabled={month >= monthOf(today())}
             onClick={() => setMonth(shiftMonth(month, 1))}
-            className="rounded border border-slate-300 px-3 py-1 dark:border-slate-600"
+            className="rounded border border-slate-300 px-3 py-1 disabled:opacity-40 dark:border-slate-600"
           >
             ›
           </button>
