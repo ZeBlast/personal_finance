@@ -485,7 +485,9 @@ function BalanceChart({
             strokeWidth={3}
             className={`${endText} fill-slate-600 dark:fill-slate-300`}
           >
-            {cut ? `→ ${payoffMonthLabel(minimumsMonths, now)}` : payoffMonthLabel(minimumsMonths, now)}
+            {cut
+              ? `→ ${payoffMonthLabel(minimumsMonths, now)}`
+              : payoffMonthLabel(minimumsMonths, now)}
           </text>
           {hover !== null && (
             <g pointerEvents="none">
@@ -529,8 +531,8 @@ function BalanceChart({
       </div>
       <figcaption className="text-xs text-slate-500">
         <span className="text-brand-600">This plan</span> against{" "}
-        <span className="text-slate-400">the minimums only</span>. The shaded gap is how much less you
-        would owe each month.
+        <span className="text-slate-400">the minimums only</span>. The shaded gap is how much less
+        you would owe each month.
         {cut ? " The minimums-only line runs on past the right edge." : ""}
       </figcaption>
     </figure>

@@ -181,9 +181,7 @@ export function SpendingHeatmap({
               <span key={c} aria-hidden="true" className={`h-3 w-3 rounded-[3px] ${c}`} />
             ))}
             More
-            {topDay > 0 && (
-              <span className="ml-1 tabular-nums">· busiest day {money(topDay)}</span>
-            )}
+            {topDay > 0 && <span className="ml-1 tabular-nums">· busiest day {money(topDay)}</span>}
           </span>
         </div>
       </div>

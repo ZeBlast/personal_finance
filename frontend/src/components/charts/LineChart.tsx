@@ -1,14 +1,6 @@
 import { memo, useCallback, useMemo, useRef, useState, type PointerEvent } from "react";
 import { useMeasuredWidth } from "../../hooks/useMeasuredWidth";
-import {
-  axisDates,
-  dayLabel,
-  drawnSize,
-  fraction,
-  isYearly,
-  roundRange,
-  segmentsOf,
-} from "./math";
+import { axisDates, dayLabel, drawnSize, fraction, isYearly, roundRange, segmentsOf } from "./math";
 
 export interface LinePoint {
   /** `YYYY-MM-DD`. */
@@ -38,7 +30,6 @@ const TOP = 10;
 const BOTTOM = 24;
 
 const dayMs = (date: string): number => Date.parse(`${date}T12:00:00Z`);
-
 
 /** The index in a sorted list of times closest to `t` (binary search). */
 function nearestIndex(times: number[], t: number): number {

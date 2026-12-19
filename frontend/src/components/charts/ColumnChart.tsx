@@ -97,10 +97,7 @@ export function ColumnChart({
     .join("; ");
 
   return (
-    <div
-      ref={measured.ref}
-      className={fit ? "relative flex h-full min-h-0 flex-col" : "relative"}
-    >
+    <div ref={measured.ref} className={fit ? "relative flex h-full min-h-0 flex-col" : "relative"}>
       <svg
         viewBox={`0 0 ${width} ${height}`}
         role="img"
@@ -207,7 +204,9 @@ export function ColumnChart({
         <div
           role="status"
           className="pointer-events-none absolute top-0 z-10 min-w-32 rounded-md border border-slate-200 bg-white/95 px-2.5 py-1.5 text-xs shadow-md dark:border-slate-600 dark:bg-slate-800/95"
-          style={share > 0.6 ? { right: `${(1 - share) * 100 + 2}%` } : { left: `${share * 100 + 2}%` }}
+          style={
+            share > 0.6 ? { right: `${(1 - share) * 100 + 2}%` } : { left: `${share * 100 + 2}%` }
+          }
         >
           <div className="mb-0.5 font-medium">{groups[shownActive]!.label}</div>
           {series.map((s, si) => (

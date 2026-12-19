@@ -213,9 +213,7 @@ export function axisDates(
   };
   // Leave out an inner label that would crowd an end label (those are the widest).
   const gap = daysBetween(first, last) / most;
-  const kept = inner.filter(
-    (d) => daysBetween(first, d) >= gap && daysBetween(d, last) >= gap,
-  );
+  const kept = inner.filter((d) => daysBetween(first, d) >= gap && daysBetween(d, last) >= gap);
   return [
     { date: first, label: label(first, true) },
     ...kept.map((date) => ({ date, label: label(date, false) })),
