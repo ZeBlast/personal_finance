@@ -207,12 +207,12 @@ export function axisDates(
     if (yearly || end) return dayLabel(date, yearly);
     if (date.slice(8) === "01" && daysBetween(first, last) > 75) {
       const month = MONTH_SHORT.format(noon(date));
-      return spansYears ? `${month} ${date.slice(2, 4)}` : month;
+      return spansYears ? `${month} '${date.slice(2, 4)}` : month;
     }
     return DAY_SHORT.format(noon(date));
   };
-  // Leave out an inner label that would crowd an end label.
-  const gap = daysBetween(first, last) / (most * 2);
+  // Leave out an inner label that would crowd an end label (those are the widest).
+  const gap = daysBetween(first, last) / most;
   const kept = inner.filter(
     (d) => daysBetween(first, d) >= gap && daysBetween(d, last) >= gap,
   );
