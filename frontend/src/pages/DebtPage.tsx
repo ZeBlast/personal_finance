@@ -8,6 +8,7 @@ import {
   savePaymentPlan,
 } from "../components/planning/PaymentPlanFields";
 import { useApi } from "../hooks/useApi";
+import { roundTicks } from "../components/charts/math";
 import { useMeasuredWidth } from "../hooks/useMeasuredWidth";
 import { formatAxisMoney, formatMinor, parseMoneyToMinor } from "../lib/money";
 import { monthLabel, monthOf, shiftMonth, today } from "../lib/period";
@@ -336,9 +337,23 @@ export function payoffMonthLabel(months: number | null, now: string = today()): 
   return months === null ? "Not paid off" : monthLabel(shiftMonth(monthOf(now), months));
 }
 
-const CHART = { left: 44, right: 12, top: 16, bottom: 22, height: 150, labelWidth: 56 };
+const CHART = { left: 44, right: 12, top: 16, bottom: 22, height: 170, labelWidth: 56 };
 
-/** What is owed month by month: this plan against the minimums only, with axes and end dates. */
+/**
+ * How many months the chart spans: all of both lines, unless the minimums-only line runs far past
+ * the plan, when it stops at two and a half times the plan's length (at least five years) so the
+ * plan keeps room to be read. Pure.
+ */
+export function chartMonths(plan: number, minimums: number): number {
+  const longest = Math.min(Math.max(plan, minimums), 361);
+  return Math.min(longest, Math.max(61, Math.ceil(plan * 2.5)));
+}
+
+/**
+ * What is owed month by month: this plan against the minimums only, with round gridlines, the end
+ * dates, and the gap between the two shaded. Hover, or focus and use the arrow keys, for a month's
+ * figures.
+ */
 function BalanceChart({
   plan,
   minimums,
@@ -351,17 +366,27 @@ function BalanceChart({
   minimumsMonths: number | null;
 }) {
   const { ref, width } = useMeasuredWidth();
-  const length = Math.min(Math.max(plan.length, minimums.length), 361);
-  const top = Math.max(1, ...plan, ...minimums.slice(0, length));
+  const [hover, setHover] = useState<number | null>(null);
+  const length = chartMonths(plan.length, minimums.length);
+  const cut = Math.max(plan.length, minimums.length) > length;
+  const at = (values: number[], i: number) => (i < values.length ? values[i]! : 0);
+  const grid = roundTicks(0, Math.max(1, ...plan.slice(0, length), ...minimums.slice(0, length)));
+  const top = grid.high;
   const plotWidth = Math.max(1, width - CHART.left - CHART.right);
   const baseline = CHART.height - CHART.bottom;
   const x = (i: number) => CHART.left + (i / Math.max(1, length - 1)) * plotWidth;
   const y = (v: number) => CHART.top + (1 - v / top) * (baseline - CHART.top);
+  const months = Array.from({ length }, (_, i) => i);
   const line = (values: number[]) =>
     values
       .slice(0, length)
-      .map((v, i) => `${x(i)},${y(v)}`)
+      .map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`)
       .join(" ");
+  // The gap between the two lines: along the minimums, back along the plan (zero once it is paid).
+  const gap = `M${[
+    ...months.map((i) => `${x(i).toFixed(1)},${y(at(minimums, i)).toFixed(1)}`),
+    ...[...months].reverse().map((i) => `${x(i).toFixed(1)},${y(at(plan, i)).toFixed(1)}`),
+  ].join("L")}Z`;
   const planEnd = x(Math.min(plan.length, length) - 1);
   const minimumsEnd = x(Math.min(minimums.length, length) - 1);
   // Each label sits just above the baseline at the end of its line; the second goes higher if close.
@@ -371,12 +396,37 @@ function BalanceChart({
   const axisText = "fill-slate-500 text-[11px] dark:fill-slate-400";
   const endText =
     "text-[11px] font-medium tabular-nums stroke-white dark:stroke-slate-900 [paint-order:stroke]";
+  const step = (by: number) =>
+    setHover((h) =>
+      h === null ? (by > 0 ? 0 : length - 1) : Math.min(length - 1, Math.max(0, h + by)),
+    );
+  const share = hover === null ? 0 : x(hover) / width;
   return (
     <figure>
-      <div ref={ref}>
-        <svg width={width} height={CHART.height} className="block" role="img">
-          <title>What is owed over time: this plan against the minimums only</title>
-          {[0, top / 2, top].map((v) => (
+      <div ref={ref} className="relative">
+        <svg
+          width={width}
+          height={CHART.height}
+          className="block cursor-crosshair touch-none rounded outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+          role="img"
+          tabIndex={0}
+          aria-label={`What is owed over time. This plan is paid off ${payoffMonthLabel(planMonths, now)}; the minimums only, ${payoffMonthLabel(minimumsMonths, now)}. Use the arrow keys for each month's figures.`}
+          onPointerMove={(e) => {
+            const box = e.currentTarget.getBoundingClientRect();
+            const fraction = (e.clientX - box.left - CHART.left) / plotWidth;
+            setHover(Math.min(length - 1, Math.max(0, Math.round(fraction * (length - 1)))));
+          }}
+          onPointerLeave={() => setHover(null)}
+          onBlur={() => setHover(null)}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+              e.preventDefault();
+              // Shift steps a year at a time.
+              step((e.key === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 12 : 1));
+            } else if (e.key === "Escape") setHover(null);
+          }}
+        >
+          {grid.values.map((v) => (
             <g key={v}>
               <line
                 x1={CHART.left}
@@ -404,7 +454,9 @@ function BalanceChart({
           </text>
           <text x={width - CHART.right} y={CHART.height - 6} textAnchor="end" className={axisText}>
             {payoffMonthLabel(length - 1, now)}
+            {cut ? " →" : ""}
           </text>
+          <path d={gap} className="fill-brand-500" fillOpacity={0.1} />
           <polyline
             points={line(minimums)}
             fill="none"
@@ -433,13 +485,53 @@ function BalanceChart({
             strokeWidth={3}
             className={`${endText} fill-slate-600 dark:fill-slate-300`}
           >
-            {payoffMonthLabel(minimumsMonths, now)}
+            {cut ? `→ ${payoffMonthLabel(minimumsMonths, now)}` : payoffMonthLabel(minimumsMonths, now)}
           </text>
+          {hover !== null && (
+            <g pointerEvents="none">
+              <line
+                x1={x(hover)}
+                x2={x(hover)}
+                y1={CHART.top}
+                y2={baseline}
+                className="stroke-slate-400 dark:stroke-slate-500"
+                strokeDasharray="3 3"
+              />
+              <circle cx={x(hover)} cy={y(at(minimums, hover))} r={4} className="fill-slate-400" />
+              <circle
+                cx={x(hover)}
+                cy={y(at(plan, hover))}
+                r={4}
+                className="fill-brand-600 dark:fill-brand-400"
+              />
+            </g>
+          )}
         </svg>
+        {hover !== null && (
+          <div
+            role="status"
+            className="pointer-events-none absolute top-0 z-10 min-w-40 rounded-md border border-slate-200 bg-white/95 px-2.5 py-1.5 text-xs shadow-md dark:border-slate-600 dark:bg-slate-800/95"
+            style={
+              share > 0.6 ? { right: `${(1 - share) * 100 + 2}%` } : { left: `${share * 100 + 2}%` }
+            }
+          >
+            <div className="mb-0.5 font-medium">{payoffMonthLabel(hover, now)}</div>
+            <div className="flex justify-between gap-3">
+              <span className="text-brand-700 dark:text-brand-300">This plan</span>
+              <span className="tabular-nums">{money(at(plan, hover))}</span>
+            </div>
+            <div className="flex justify-between gap-3">
+              <span className="text-slate-600 dark:text-slate-300">Minimums only</span>
+              <span className="tabular-nums">{money(at(minimums, hover))}</span>
+            </div>
+          </div>
+        )}
       </div>
       <figcaption className="text-xs text-slate-500">
         <span className="text-brand-600">This plan</span> against{" "}
-        <span className="text-slate-400">the minimums only</span>.
+        <span className="text-slate-400">the minimums only</span>. The shaded gap is how much less you
+        would owe each month.
+        {cut ? " The minimums-only line runs on past the right edge." : ""}
       </figcaption>
     </figure>
   );
