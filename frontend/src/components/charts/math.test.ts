@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  axisDates,
+  dayLabel,
+  isYearly,
   daysBetween,
   donutArcs,
   fraction,
@@ -159,5 +162,36 @@ describe("roundTicks and roundRange", () => {
     expect(roundTicks(NaN, 3).values).toEqual([0, 1]);
     // Small decimal steps stay clean (no 0.30000000000000004).
     expect(roundTicks(0, 0.3).values).toEqual([0, 0.1, 0.2, 0.3]);
+  });
+});
+
+describe("time axis labels", () => {
+  it("labels a yearly chart with plain years on round steps", () => {
+    const labels = axisDates("2027-01-01", "2057-01-01", 7, true).map((d) => d.label);
+    expect(labels[0]).toBe("2027");
+    expect(labels.at(-1)).toBe("2057");
+    expect(labels).toContain("2037");
+    expect(labels.length).toBeLessThanOrEqual(7);
+  });
+
+  it("labels a long span on the 1st of the month, ends included", () => {
+    const dates = axisDates("2025-01-15", "2025-12-20", 6);
+    expect(dates[0]!.date).toBe("2025-01-15");
+    expect(dates.at(-1)!.date).toBe("2025-12-20");
+    expect(dates.slice(1, -1).every((d) => d.date.endsWith("-01"))).toBe(true);
+    expect(dates.length).toBeLessThanOrEqual(6);
+    expect(dates.length).toBeGreaterThan(2);
+  });
+
+  it("labels a short span on evenly spaced days", () => {
+    const dates = axisDates("2026-03-01", "2026-03-31", 5);
+    expect(dates.length).toBeGreaterThan(2);
+    expect(dates.length).toBeLessThanOrEqual(5);
+  });
+
+  it("tells a yearly chart from one that is not", () => {
+    expect(isYearly(["2027-01-01", "2028-01-01"])).toBe(true);
+    expect(isYearly(["2026-01-01", "2026-02-01"])).toBe(false);
+    expect(dayLabel("2031-01-01", true)).toBe("2031");
   });
 });

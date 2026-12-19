@@ -1,6 +1,14 @@
 import { memo, useCallback, useMemo, useRef, useState, type PointerEvent } from "react";
 import { useMeasuredWidth } from "../../hooks/useMeasuredWidth";
-import { drawnSize, fraction, roundRange, segmentsOf } from "./math";
+import {
+  axisDates,
+  dayLabel,
+  drawnSize,
+  fraction,
+  isYearly,
+  roundRange,
+  segmentsOf,
+} from "./math";
 
 export interface LinePoint {
   /** `YYYY-MM-DD`. */
@@ -24,14 +32,6 @@ const BOTTOM = 24;
 
 const dayMs = (date: string): number => Date.parse(`${date}T12:00:00Z`);
 
-// One formatter for every date label (making one per call is slow).
-const SHORT_DATE = new Intl.DateTimeFormat(undefined, {
-  month: "short",
-  day: "numeric",
-  year: "2-digit",
-  timeZone: "UTC",
-});
-const shortDate = (date: string): string => SHORT_DATE.format(dayMs(date));
 
 /** The index in a sorted list of times closest to `t` (binary search). */
 function nearestIndex(times: number[], t: number): number {
@@ -214,19 +214,28 @@ const ChartBody = memo(function ChartBody({
           </g>
         );
       })}
-      <text
-        x={firstTime === lastTime ? (LEFT + width - RIGHT) / 2 : LEFT}
-        y={height - 8}
-        textAnchor={firstTime === lastTime ? "middle" : "start"}
-        className={labelClass}
-      >
-        {SHORT_DATE.format(firstTime)}
-      </text>
-      {firstTime !== lastTime && (
-        <text x={width - RIGHT} y={height - 8} textAnchor="end" className={labelClass}>
-          {SHORT_DATE.format(lastTime)}
-        </text>
-      )}
+      {axisDates(
+        layout.dates[0]!,
+        layout.dates[layout.dates.length - 1]!,
+        (width - LEFT - RIGHT) / 80,
+        isYearly(layout.dates),
+      ).map(({ date, label }) => {
+        const at = firstTime === lastTime ? (LEFT + width - RIGHT) / 2 : x(dayMs(date));
+        // Labels at the ends line up with the plot's edges rather than hang over them.
+        const anchor =
+          firstTime === lastTime
+            ? "middle"
+            : at - LEFT < 30
+              ? "start"
+              : width - RIGHT - at < 30
+                ? "end"
+                : "middle";
+        return (
+          <text key={date} x={at} y={height - 8} textAnchor={anchor} className={labelClass}>
+            {label}
+          </text>
+        );
+      })}
     </>
   );
 });
@@ -277,6 +286,9 @@ export function LineChart({
   // A height limit shortens the drawing itself; scaling it down would shrink the text with it.
   const height = drawToWidth && maxHeight ? Math.min(drawn.height, maxHeight) : drawn.height;
   const layout = useMemo(() => layoutOf(shown, width, height), [shown, width, height]);
+  // A projection has one point a year: its days read as plain years ("2031"), not "Jan 1, 31".
+  const yearly = useMemo(() => (layout ? isYearly(layout.dates) : false), [layout]);
+  const shortDate = (date: string): string => dayLabel(date, yearly);
   const showDots = dots ?? shown.every((s) => s.points.length <= 40);
   const axis = formatAxis ?? format;
 
@@ -289,10 +301,10 @@ export function LineChart({
         if (pts.length === 0) return `${s.label}: no data`;
         const first = pts[0]!;
         const last = pts[pts.length - 1]!;
-        return `${s.label}: ${format(first.value)} on ${shortDate(first.date)} to ${format(last.value)} on ${shortDate(last.date)}`;
+        return `${s.label}: ${format(first.value)} on ${dayLabel(first.date, yearly)} to ${format(last.value)} on ${dayLabel(last.date, yearly)}`;
       })
       .join("; ");
-  }, [layout, shown, format]);
+  }, [layout, shown, format, yearly]);
 
   // The day under the pointer, at most once a frame.
   const onMove = useCallback(
