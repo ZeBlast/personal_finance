@@ -34,8 +34,10 @@ function bandColor(band: FlowBand, index: number): string {
 }
 
 /**
- * A curved band from one bar to the middle. Both ends keep the band's share of the money, so the
- * widths add up along the way. Pure.
+ * A curved band from one bar to the middle, `thickness` thick where it starts and `endThickness`
+ * where it ends. A side's bars leave gaps between them and the middle bar does not, so a band is a
+ * little thinner at its own bar than at the middle: each end then fits its bar exactly, and the
+ * bands still add up to the middle bar. Pure.
  */
 export function flowPath(
   x1: number,
@@ -43,9 +45,10 @@ export function flowPath(
   x2: number,
   y2: number,
   thickness: number,
+  endThickness: number = thickness,
 ): string {
   const mid = (x1 + x2) / 2;
-  return `M${x1},${y1}C${mid},${y1} ${mid},${y2} ${x2},${y2}V${y2 + thickness}C${mid},${y2 + thickness} ${mid},${y1 + thickness} ${x1},${y1 + thickness}Z`;
+  return `M${x1},${y1}C${mid},${y1} ${mid},${y2} ${x2},${y2}V${y2 + endThickness}C${mid},${y2 + endThickness} ${mid},${y1 + thickness} ${x1},${y1 + thickness}Z`;
 }
 
 /**
@@ -148,6 +151,7 @@ export function CashFlowMap({
                 top + s.y,
                 centreX,
                 fromCentre[i]!,
+                s.height,
                 s.amountMinor * scale,
               )}
               fill={bandColor(s, i)}
@@ -209,7 +213,14 @@ export function CashFlowMap({
               {`${t.kind === "category" ? rolledUpTitle(t.label, childrenOf?.(t.label) ?? []) : t.label}: ${money(t.amountMinor)}${t.kind === "category" ? ". Click for its transactions." : ""}`}
             </title>
             <path
-              d={flowPath(centreX, toCentre[i]!, rightX, top + t.y, t.amountMinor * scale)}
+              d={flowPath(
+                centreX,
+                toCentre[i]!,
+                rightX,
+                top + t.y,
+                t.amountMinor * scale,
+                t.height,
+              )}
               fill={bandColor(t, i)}
               fillOpacity={0.28}
             />
