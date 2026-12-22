@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { LineChart } from "../components/charts/LineChart";
+import { BRAND_COLOR, NEUTRAL_COLOR } from "../components/charts/palette";
 import { Loading } from "../components/common/Loading";
 import { buttonClass, primaryClass } from "../components/common/styles";
 import { ScenarioDialog, useScenarioPickers } from "../components/views/ScenarioDialog";
@@ -230,7 +231,7 @@ export function WhatIfPage() {
                   {
                     key: "base",
                     label: "As you are",
-                    color: "#92a2a4",
+                    color: NEUTRAL_COLOR,
                     dashed: true,
                     points: compare.data.base.days.map((d) => ({
                       date: d.date,
@@ -240,7 +241,7 @@ export function WhatIfPage() {
                   {
                     key: "alt",
                     label: `With ${name}`,
-                    color: "#7c3aed",
+                    color: BRAND_COLOR,
                     points: compare.data.alt.days.map((d) => ({
                       date: d.date,
                       value: d.balanceMinor,
@@ -356,7 +357,7 @@ export function WhatIfPage() {
                   {
                     key: "base",
                     label: "As you are",
-                    color: "#92a2a4",
+                    color: NEUTRAL_COLOR,
                     dashed: true,
                     points: outlooks.base.points.map((p) => ({
                       date: `${p.year}-01-01`,
@@ -366,7 +367,7 @@ export function WhatIfPage() {
                   {
                     key: "alt",
                     label: `With ${name}`,
-                    color: "#7c3aed",
+                    color: BRAND_COLOR,
                     points: outlooks.alt.points.map((p) => ({
                       date: `${p.year}-01-01`,
                       value: p.mid,
