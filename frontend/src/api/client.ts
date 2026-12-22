@@ -35,12 +35,13 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const headers = new Headers(init.headers);
+function withAuth(headers: Headers, hasBody: boolean): Headers {
   if (bootstrap) headers.set("x-pf-token", bootstrap.token);
-  if (init.body !== undefined) headers.set("content-type", "application/json");
+  if (hasBody) headers.set("content-type", "application/json");
+  return headers;
+}
 
-  const response = await fetch(`${bootstrap?.apiBase ?? ""}/api${path}`, { ...init, headers });
+async function readJson<T>(response: Response): Promise<T> {
   if (!response.ok) {
     let code = "request_failed";
     let message = `Request failed (${response.status})`;
@@ -55,6 +56,83 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
+}
+
+export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers = withAuth(new Headers(init.headers), init.body !== undefined);
+  const response = await fetch(`${bootstrap?.apiBase ?? ""}/api${path}`, { ...init, headers });
+  return readJson<T>(response);
+}
+
+/** One step of a streamed answer, as the backend sends it. */
+export interface StreamEvent {
+  type: string;
+  [key: string]: unknown;
+}
+
+/**
+ * Like `api`, for an answer that arrives as server-sent events: each event goes to `onEvent`
+ * until a `done` event carries the result (or an `error` event the reason it failed). A backend
+ * that answers with plain JSON instead is read the same way as `api` would.
+ */
+export async function apiStream<T>(
+  path: string,
+  init: RequestInit,
+  onEvent: (event: StreamEvent) => void,
+): Promise<T> {
+  const headers = new Headers(init.headers);
+  headers.set("accept", "text/event-stream");
+  const response = await fetch(`${bootstrap?.apiBase ?? ""}/api${path}`, {
+    ...init,
+    headers: withAuth(headers, init.body !== undefined),
+  });
+  const type = response.headers.get("content-type") ?? "";
+  if (!response.ok || !type.includes("text/event-stream") || !response.body) {
+    return readJson<T>(response);
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  const outcome: { done: boolean; value?: T } = { done: false };
+  const handle = (line: string) => {
+    if (!line.startsWith("data:")) return;
+    let event: StreamEvent;
+    try {
+      event = JSON.parse(line.slice(5).trim()) as StreamEvent;
+    } catch {
+      return;
+    }
+    if (event.type === "done") {
+      outcome.done = true;
+      outcome.value = event.result as T;
+    } else if (event.type === "error") {
+      throw new ApiError(
+        502,
+        typeof event.code === "string" ? event.code : "request_failed",
+        typeof event.message === "string" ? event.message : "Request failed",
+      );
+    } else {
+      onEvent(event);
+    }
+  };
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let newline = buffer.indexOf("\n");
+    while (newline !== -1) {
+      handle(buffer.slice(0, newline).replace(/\r$/, ""));
+      buffer = buffer.slice(newline + 1);
+      newline = buffer.indexOf("\n");
+    }
+  }
+  buffer += decoder.decode();
+  if (buffer) handle(buffer.replace(/\r$/, ""));
+  if (!outcome.done) {
+    throw new ApiError(502, "stream_ended", "The answer stopped before it was finished.");
+  }
+  return outcome.value as T;
 }
 
 /** The message to show for any thrown value. */

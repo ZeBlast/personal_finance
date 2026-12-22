@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { api, errorMessage } from "../api/client";
+import { api, apiStream, errorMessage } from "../api/client";
 import { clearApiCache } from "../hooks/useApi";
 import type {
   AssistantChart,
@@ -39,6 +39,10 @@ export interface AssistantState {
   sending: boolean;
   /** When the reply being waited for was asked for (ms since epoch), for the waiting line. */
   startedAt: number | null;
+  /** The answer so far, while it is being written; null before the first words. */
+  liveText: string | null;
+  /** The lookup the assistant is doing now, such as "Adding up spending". */
+  step: string | null;
   error: string | null;
   proposals: Record<string, ProposalState>;
 }
@@ -47,6 +51,8 @@ const EMPTY: AssistantState = {
   messages: [],
   sending: false,
   startedAt: null,
+  liveText: null,
+  step: null,
   error: null,
   proposals: {},
 };
@@ -114,12 +120,28 @@ export async function sendMessage(text: string): Promise<void> {
     role: m.role,
     content: m.role === "assistant" ? m.content + outcomeNote(m) : m.content,
   }));
-  update({ messages: history, sending: true, startedAt: Date.now(), error: null });
+  update({
+    messages: history,
+    sending: true,
+    startedAt: Date.now(),
+    liveText: null,
+    step: null,
+    error: null,
+  });
   try {
-    const res = await api<LocalLlmChatResponse>("/local-llm/chat", {
-      method: "POST",
-      body: JSON.stringify({ messages: turns }),
-    });
+    const res = await apiStream<LocalLlmChatResponse>(
+      "/local-llm/chat",
+      { method: "POST", body: JSON.stringify({ messages: turns }) },
+      (event) => {
+        if (mine !== generation) return;
+        // Words written before a lookup were the model thinking aloud: the lookup replaces them.
+        if (event.type === "text" && typeof event.text === "string") {
+          update({ liveText: event.text });
+        } else if (event.type === "step" && typeof event.text === "string") {
+          update({ liveText: null, step: event.text });
+        }
+      },
+    );
     if (mine !== generation) return;
     const proposal = res.proposal ?? null;
     const proposals = { ...state.proposals };
@@ -145,12 +167,16 @@ export async function sendMessage(text: string): Promise<void> {
       proposals,
       sending: false,
       startedAt: null,
+      liveText: null,
+      step: null,
     });
   } catch (e) {
     if (mine !== generation) return;
     update({
       sending: false,
       startedAt: null,
+      liveText: null,
+      step: null,
       error: errorMessage(e, "Could not get a response from the local model."),
     });
   }
