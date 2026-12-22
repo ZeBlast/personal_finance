@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { LineChart } from "../components/charts/LineChart";
+import { BRAND_COLOR, GAIN_COLOR, NEUTRAL_COLOR } from "../components/charts/palette";
 import { Loading } from "../components/common/Loading";
 import { useApi } from "../hooks/useApi";
 import { formatAxisMoney, formatMinor } from "../lib/money";
@@ -162,23 +163,25 @@ export function OutlookPage() {
             formatAxis={formatAxisMoney}
             // A projection, one point a year: dots on every point of three lines only add noise.
             dots={false}
+            // The likely range is shaded, with the middle estimate as the line through it.
+            band={{ low: "low", high: "high", color: BRAND_COLOR }}
             series={[
               {
                 key: "high",
                 label: "High growth",
-                color: "#3a944b",
+                color: GAIN_COLOR,
                 points: outlook.points.map((p) => ({ date: `${p.year}-01-01`, value: p.high })),
               },
               {
                 key: "mid",
                 label: "Middle",
-                color: "#2a8f88",
+                color: BRAND_COLOR,
                 points: outlook.points.map((p) => ({ date: `${p.year}-01-01`, value: p.mid })),
               },
               {
                 key: "low",
                 label: "Low growth",
-                color: "#92a2a4",
+                color: NEUTRAL_COLOR,
                 points: outlook.points.map((p) => ({ date: `${p.year}-01-01`, value: p.low })),
               },
             ]}

@@ -62,6 +62,20 @@ export function SpendingHeatmap({
   const averages = weekdayAverages(grid);
   const topAverage = Math.max(1, ...averages.map((a) => a.averageMinor));
   const busiest = averages.reduce((a, b) => (b.averageMinor > a.averageMinor ? b : a));
+  // One Tab stop for the whole calendar: the arrow keys move between days (up and down a day,
+  // left and right a week), so the keyboard does not have to pass every day to get by it.
+  const days = grid.flat().filter((d) => !d.future);
+  const [focusDate, setFocusDate] = useState<string | null>(null);
+  const current = days.some((d) => d.date === focusDate) ? focusDate : (days.at(-1)?.date ?? null);
+  const topDay = Math.max(0, ...days.map((d) => d.spendingMinor));
+  const moveFocus = (from: string, by: number): void => {
+    const i = days.findIndex((d) => d.date === from);
+    const next = days[Math.min(days.length - 1, Math.max(0, i + by))];
+    if (!next) return;
+    setFocusDate(next.date);
+    setHover(next);
+    scroller.current?.querySelector<HTMLButtonElement>(`[data-day="${next.date}"]`)?.focus();
+  };
   // A month's name above the first week it starts in.
   const months = grid.map((week, i) => {
     const first = week[0]!.date;
@@ -97,7 +111,31 @@ export function SpendingHeatmap({
                 </span>
               ))}
             </div>
-            <div className="flex gap-[3px]" onMouseLeave={() => setHover(null)}>
+            <div
+              className="flex gap-[3px]"
+              onMouseLeave={() => setHover(null)}
+              onKeyDown={(e) => {
+                const date = (e.target as HTMLElement).dataset.day;
+                if (!date) return;
+                const by =
+                  e.key === "ArrowUp"
+                    ? -1
+                    : e.key === "ArrowDown"
+                      ? 1
+                      : e.key === "ArrowLeft"
+                        ? -7
+                        : e.key === "ArrowRight"
+                          ? 7
+                          : e.key === "Home"
+                            ? -days.length
+                            : e.key === "End"
+                              ? days.length
+                              : 0;
+                if (by === 0) return;
+                e.preventDefault();
+                moveFocus(date, by);
+              }}
+            >
               {grid.map((week, i) => (
                 <div
                   key={week[0]!.date}
@@ -112,9 +150,14 @@ export function SpendingHeatmap({
                         key={day.date}
                         type="button"
                         data-level={day.level}
+                        data-day={day.date}
+                        tabIndex={day.date === current ? 0 : -1}
                         aria-label={`${formatDay(day.date)}: ${money(day.spendingMinor)}`}
                         title={`${formatDay(day.date)}: ${money(day.spendingMinor)}`}
-                        onFocus={() => setHover(day)}
+                        onFocus={() => {
+                          setHover(day);
+                          setFocusDate(day.date);
+                        }}
                         onMouseEnter={() => setHover(day)}
                         onClick={() =>
                           navigate(`/transactions?from=${day.date}&to=${day.date}&direction=out`)
@@ -138,6 +181,7 @@ export function SpendingHeatmap({
               <span key={c} aria-hidden="true" className={`h-3 w-3 rounded-[3px] ${c}`} />
             ))}
             More
+            {topDay > 0 && <span className="ml-1 tabular-nums">· busiest day {money(topDay)}</span>}
           </span>
         </div>
       </div>
