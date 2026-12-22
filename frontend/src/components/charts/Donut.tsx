@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { donutArcs, percent } from "./math";
 import { colorAt } from "./palette";
 
@@ -26,6 +26,8 @@ export function Donut({
   const total = positive.reduce((sum, s) => sum + s.value, 0);
   const arcs = donutArcs(positive.map((s) => s.value));
   const summary = positive.map((s) => `${s.label} ${format(s.value)}`).join(", ");
+  /** The slice under the pointer, or whose legend row is: the others fade so it stands out. */
+  const [active, setActive] = useState<string | null>(null);
 
   return (
     <div className="flex flex-wrap items-center gap-4">
@@ -63,6 +65,10 @@ export function Donut({
                   stroke={slice.color ?? colorAt(index)}
                   strokeDasharray={`${length} ${CIRCUMFERENCE - length}`}
                   strokeDashoffset={-(arc.start * CIRCUMFERENCE + gap / 2)}
+                  opacity={active === null || active === slice.key ? 1 : 0.3}
+                  className="transition-opacity"
+                  onPointerEnter={() => setActive(slice.key)}
+                  onPointerLeave={() => setActive(null)}
                 >
                   <title>{`${slice.label}: ${format(slice.value)} (${percent(slice.value, total)}%)`}</title>
                 </circle>
@@ -78,7 +84,14 @@ export function Donut({
       </div>
       <ul className="min-w-40 flex-1 space-y-1 text-sm">
         {positive.map((slice, index) => (
-          <li key={slice.key} className="flex items-center justify-between gap-3">
+          <li
+            key={slice.key}
+            className={`flex items-center justify-between gap-3 rounded px-1 ${
+              active === slice.key ? "bg-slate-100 dark:bg-slate-800" : ""
+            }`}
+            onPointerEnter={() => setActive(slice.key)}
+            onPointerLeave={() => setActive(null)}
+          >
             <span className="flex min-w-0 items-center gap-2">
               <span
                 aria-hidden="true"

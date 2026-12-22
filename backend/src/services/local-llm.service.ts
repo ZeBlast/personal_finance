@@ -31,6 +31,8 @@ import {
 } from "./assistant-planning.js";
 import { budgetMonth } from "./budget.service.js";
 import { listGoals } from "./goal.service.js";
+import { chooseTools } from "./assistant-tool-choice.js";
+import { readEventStream, StreamAssembler, visibleText } from "./local-llm-stream.js";
 import { getSettings, isLoopbackHttpUrl } from "./settings.service.js";
 import { listTransactions } from "./transaction.service.js";
 
@@ -62,6 +64,18 @@ export interface ChatResult {
   tables: AssistantTable[];
   /** A change the answer suggests; nothing is written until the user confirms it on the page. */
   proposal: AssistantProposal | null;
+}
+
+/** Progress while an answer is worked out, for a chat that shows it as it goes. */
+export type ChatEvent = { type: "text"; text: string } | { type: "step"; text: string };
+
+export interface ChatOptions {
+  /** When given, the answer is streamed: the words so far and each lookup are reported here. */
+  onEvent?: (event: ChatEvent) => void;
+  /** Ask the server to keep the model loaded this long after the answer (LM Studio's `ttl`). */
+  keepLoadedSeconds?: number;
+  /** Stops the request, for a chat that was closed while waiting. */
+  signal?: AbortSignal;
 }
 
 interface OpenAiToolCall {
@@ -545,6 +559,34 @@ const TOOL_DEFINITIONS = [
   },
 ];
 
+/** What the chat shows while a lookup runs. */
+const TOOL_STEPS: Record<string, string> = {
+  get_accounts_and_net_worth: "Checking your accounts",
+  get_spending_summary: "Adding up spending",
+  compare_spending: "Comparing periods",
+  calculate: "Doing the arithmetic",
+  show_chart: "Drawing a chart",
+  search_transactions: "Searching transactions",
+  get_budgets: "Checking budgets",
+  get_goals: "Checking goals",
+  get_cash_forecast: "Forecasting your cash",
+  preview_what_if: "Trying the what-if",
+  get_recurring: "Checking recurring charges",
+  propose_change: "Preparing the change",
+  list_merchants: "Listing merchants",
+  show_transactions: "Finding transactions",
+  get_debts: "Checking debts",
+  get_safety_net: "Checking your safety net",
+  project_goal: "Projecting the goal",
+};
+
+type ToolDefinition = (typeof TOOL_DEFINITIONS)[number];
+
+/** The definitions to send: those named, in their usual order, or all of them. */
+export function toolDefinitionsFor(names: readonly string[] | null): ToolDefinition[] {
+  return names ? TOOL_DEFINITIONS.filter((d) => names.includes(d.function.name)) : TOOL_DEFINITIONS;
+}
+
 /**
  * Executes one read-only financial tool call against the local database. The date ranges it looks
  * at, and any chart it draws, are added to `ctx`, for the chat to show.
@@ -818,27 +860,66 @@ async function callCompletions(
   baseUrl: string,
   model: string,
   messages: OpenAiMessage[],
-  withTools: boolean,
+  tools: ToolDefinition[] | null,
   fetchImpl: FetchLike,
+  options: ChatOptions,
 ): Promise<{ ok: boolean; status: number; body: OpenAiChatResponse }> {
   const payload: Record<string, unknown> = {
     model,
     messages,
     temperature: 0.2,
   };
-  if (withTools) {
-    payload.tools = TOOL_DEFINITIONS;
+  if (tools) {
+    payload.tools = tools;
     payload.tool_choice = "auto";
   }
+  if (options.keepLoadedSeconds) payload.ttl = options.keepLoadedSeconds;
+  const streaming = options.onEvent !== undefined;
+  if (streaming) payload.stream = true;
 
+  const timeout = AbortSignal.timeout(CHAT_TIMEOUT_MS);
   const res = await fetchImpl(`${baseUrl}/v1/chat/completions`, {
     ...LOCAL_ONLY,
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(CHAT_TIMEOUT_MS),
+    signal: options.signal ? AbortSignal.any([timeout, options.signal]) : timeout,
   });
 
+  const isEventStream = (res.headers.get("content-type") ?? "").includes("text/event-stream");
+  if (streaming && res.ok && res.body && isEventStream) {
+    const assembler = new StreamAssembler();
+    let shown = "";
+    await readEventStream(res.body, (data) => {
+      if (!assembler.add(data)) return;
+      const visible = visibleText(assembler.result().content);
+      if (visible !== shown) {
+        shown = visible;
+        options.onEvent!({ type: "text", text: visible });
+      }
+    });
+    if (assembler.error) {
+      return { ok: false, status: 500, body: { error: { message: assembler.error } } };
+    }
+    const { content, toolCalls } = assembler.result();
+    return {
+      ok: true,
+      status: res.status,
+      body: {
+        choices: [
+          {
+            message: {
+              role: "assistant",
+              content,
+              ...(toolCalls.length > 0 ? { tool_calls: toolCalls } : {}),
+            },
+          },
+        ],
+      },
+    };
+  }
+
+  // Not streamed (or a server that answered in one piece anyway).
   let body: OpenAiChatResponse = {};
   try {
     body = (await res.json()) as OpenAiChatResponse;
@@ -853,6 +934,7 @@ export async function chatWithLocalLlm(
   db: AppDb,
   turns: ChatTurn[],
   fetchImpl: FetchLike = fetch,
+  options: ChatOptions = {},
 ): Promise<ChatResult> {
   const settings = getSettings(db);
   if (!settings.localLlmEnabled) {
@@ -882,11 +964,15 @@ export async function chatWithLocalLlm(
     systemParts.push(`Current financial overview:\n${buildFinancialSnapshot(db)}`);
   }
 
+  const history = fitHistory(turns);
   const messages: OpenAiMessage[] = [
     { role: "system", content: systemParts.join("\n\n") },
-    ...fitHistory(turns).map((t) => ({ role: t.role, content: t.content })),
+    ...history.map((t) => ({ role: t.role, content: t.content })),
   ];
 
+  // Only the tools this question could need; the same set every round, so the server can reuse
+  // what it already read of the prompt.
+  const tools = toolDefinitionsFor(chooseTools(history));
   const toolsUsed: string[] = [];
   const ctx: ToolContext = emptyContext();
   let useTools = true;
@@ -894,7 +980,14 @@ export async function chatWithLocalLlm(
   for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
     let response: { ok: boolean; status: number; body: OpenAiChatResponse };
     try {
-      response = await callCompletions(baseUrl, model, messages, useTools, fetchImpl);
+      response = await callCompletions(
+        baseUrl,
+        model,
+        messages,
+        useTools ? tools : null,
+        fetchImpl,
+        options,
+      );
     } catch (err) {
       throw new AppError(
         502,
@@ -908,7 +1001,7 @@ export async function chatWithLocalLlm(
     // Some small local models reject `tools` with 400; retry once without tools.
     if (!response.ok && useTools && response.status === 400 && round === 0) {
       useTools = false;
-      response = await callCompletions(baseUrl, model, messages, false, fetchImpl);
+      response = await callCompletions(baseUrl, model, messages, null, fetchImpl, options);
     }
 
     if (!response.ok) {
@@ -921,7 +1014,7 @@ export async function chatWithLocalLlm(
 
     if (toolCalls.length === 0) {
       return {
-        reply: (msg?.content ?? "").trim() || "(No response from local model.)",
+        reply: visibleText(msg?.content ?? "").trim() || "(No response from local model.)",
         model,
         toolsUsed: [...new Set(toolsUsed)],
         periods: distinctPeriods(ctx.periods),
@@ -949,6 +1042,7 @@ export async function chatWithLocalLlm(
         parsedArgs = {};
       }
       toolsUsed.push(name);
+      options.onEvent?.({ type: "step", text: TOOL_STEPS[name] ?? "Looking it up" });
       let result: string;
       try {
         result = executeReadOnlyTool(db, name, parsedArgs, ctx);

@@ -231,6 +231,10 @@ describe("the cash-flow map", () => {
   it("draws a closed band of the right thickness", () => {
     expect(flowPath(0, 0, 10, 20, 5)).toBe("M0,0C5,0 5,20 10,20V25C5,25 5,5 0,5Z");
   });
+
+  it("can end thinner than it starts, to fit a bar exactly", () => {
+    expect(flowPath(0, 0, 10, 20, 5, 3)).toBe("M0,0C5,0 5,20 10,20V23C5,23 5,5 0,5Z");
+  });
 });
 
 describe("the heatmap", () => {

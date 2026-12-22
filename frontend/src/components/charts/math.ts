@@ -127,3 +127,96 @@ export function segmentsOf<T extends { date: string }>(
 export function drawnSize(width: number): { width: number; height: number } {
   return { width, height: Math.min(320, Math.max(160, Math.round((width * 200) / 480))) };
 }
+
+/** A date label on a chart's time axis: the day it marks and the words to write under it. */
+export interface AxisDate {
+  /** `YYYY-MM-DD`. */
+  date: string;
+  label: string;
+}
+
+const MONTH_SHORT = new Intl.DateTimeFormat(undefined, { month: "short", timeZone: "UTC" });
+const DAY_SHORT = new Intl.DateTimeFormat(undefined, {
+  month: "short",
+  day: "numeric",
+  timeZone: "UTC",
+});
+const DAY_YEAR = new Intl.DateTimeFormat(undefined, {
+  month: "short",
+  day: "numeric",
+  year: "2-digit",
+  timeZone: "UTC",
+});
+const noon = (date: string): number => Date.parse(`${date}T12:00:00Z`);
+
+/** True when every day is the 1st of January: one point a year, best read as plain years. */
+export function isYearly(dates: string[]): boolean {
+  return dates.length > 0 && dates.every((d) => d.slice(5) === "01-01");
+}
+
+/** A day as the words a time axis or readout uses: "2031" for a yearly chart, else "Mar 5, 26". */
+export function dayLabel(date: string, yearly: boolean): string {
+  if (yearly) return date.slice(0, 4);
+  return DAY_YEAR.format(noon(date));
+}
+
+/**
+ * The days to label along a time axis from `first` to `last` (`YYYY-MM-DD`), at most `maxLabels`
+ * of them, on round steps: whole years for a yearly chart, the 1st of the month for a span of
+ * more than about ten weeks, else evenly spaced days. The ends are always labelled. Pure.
+ */
+export function axisDates(
+  first: string,
+  last: string,
+  maxLabels: number,
+  yearly = false,
+): AxisDate[] {
+  const most = Math.max(2, Math.floor(maxLabels));
+  if (first === last) return [{ date: first, label: dayLabel(first, yearly) }];
+  const inner: string[] = [];
+  if (yearly) {
+    const a = Number(first.slice(0, 4));
+    const b = Number(last.slice(0, 4));
+    const step = Math.max(1, Math.ceil((b - a) / (most - 1)));
+    for (let year = a + step; year < b; year += step) inner.push(`${year}-01-01`);
+  } else if (daysBetween(first, last) > 75) {
+    const months: string[] = [];
+    let y = Number(first.slice(0, 4));
+    let m = Number(first.slice(5, 7));
+    for (;;) {
+      m += 1;
+      if (m > 12) {
+        m = 1;
+        y += 1;
+      }
+      const day = `${y}-${String(m).padStart(2, "0")}-01`;
+      if (day >= last) break;
+      months.push(day);
+    }
+    const step = Math.max(1, Math.ceil((months.length + 2) / most));
+    for (let i = step - 1; i < months.length; i += step) inner.push(months[i]!);
+  } else {
+    const span = daysBetween(first, last);
+    const step = Math.max(1, Math.ceil(span / (most - 1)));
+    for (let d = step; d < span; d += step) {
+      inner.push(new Date(noon(first) + d * 86_400_000).toISOString().slice(0, 10));
+    }
+  }
+  const spansYears = first.slice(0, 4) !== last.slice(0, 4);
+  const label = (date: string, end: boolean): string => {
+    if (yearly || end) return dayLabel(date, yearly);
+    if (date.slice(8) === "01" && daysBetween(first, last) > 75) {
+      const month = MONTH_SHORT.format(noon(date));
+      return spansYears ? `${month} '${date.slice(2, 4)}` : month;
+    }
+    return DAY_SHORT.format(noon(date));
+  };
+  // Leave out an inner label that would crowd an end label (those are the widest).
+  const gap = daysBetween(first, last) / most;
+  const kept = inner.filter((d) => daysBetween(first, d) >= gap && daysBetween(d, last) >= gap);
+  return [
+    { date: first, label: label(first, true) },
+    ...kept.map((date) => ({ date, label: label(date, false) })),
+    { date: last, label: label(last, true) },
+  ];
+}

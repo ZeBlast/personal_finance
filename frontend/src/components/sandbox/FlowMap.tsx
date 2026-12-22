@@ -31,6 +31,7 @@ import { newId } from "../../lib/sandbox/graph";
 import { parseBrackets } from "../../lib/sandbox/brackets";
 import { FILING_STATUSES, type FilingStatus } from "../../lib/sandbox/taxes";
 import { LineChart } from "../charts/LineChart";
+import { GAIN_COLOR } from "../charts/palette";
 import { SavedMaps } from "./SavedMaps";
 import { Select } from "../common/Select";
 import { Loading } from "../common/Loading";
@@ -594,9 +595,10 @@ export function FlowMap() {
               {
                 key: "total",
                 label: "Savings and pre-tax accounts",
-                color: "#3a944b",
+                color: GAIN_COLOR,
+                // Year 0 is this year, whatever year the calculator is opened in.
                 points: growth.map((p) => ({
-                  date: `${2026 + p.year}-01-01`,
+                  date: `${new Date().getFullYear() + p.year}-01-01`,
                   value: Math.round(p.total * 100),
                 })),
               },

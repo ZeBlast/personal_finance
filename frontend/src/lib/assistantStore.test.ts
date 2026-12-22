@@ -48,6 +48,91 @@ describe("assistant conversation store", () => {
     });
   });
 
+  it("shows the answer as it is written, then keeps the finished one", async () => {
+    let finish!: () => void;
+    const encoder = new TextEncoder();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: RequestInit = {}) => {
+        expect(new Headers(init.headers).get("accept")).toBe("text/event-stream");
+        const body = new ReadableStream<Uint8Array>({
+          start(controller) {
+            const send = (event: unknown) =>
+              controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
+            send({ type: "step", text: "Adding up spending" });
+            send({ type: "text", text: "You spent " });
+            finish = () => {
+              send({ type: "done", result: reply });
+              controller.close();
+            };
+          },
+        });
+        return new Response(body, { headers: { "content-type": "text/event-stream" } });
+      }),
+    );
+    const { result } = renderHook(() => useAssistant());
+    let pending!: Promise<void>;
+    act(() => {
+      pending = sendMessage("How much did I spend?");
+    });
+    await vi.waitFor(() => expect(result.current.liveText).toBe("You spent "));
+    expect(result.current.step).toBe("Adding up spending");
+    await act(async () => {
+      finish();
+      await pending;
+    });
+    expect(result.current.liveText).toBeNull();
+    expect(result.current.step).toBeNull();
+    expect(result.current.messages.at(-1)!.content).toBe(reply.reply);
+  });
+
+  it("New chat stops the answer being written", async () => {
+    let signal: AbortSignal | null | undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: RequestInit = {}) => {
+        signal = init.signal;
+        // Like a real connection, the body fails once the request is stopped.
+        const body = new ReadableStream<Uint8Array>({
+          start(controller) {
+            init.signal?.addEventListener("abort", () =>
+              controller.error(new DOMException("Aborted", "AbortError")),
+            );
+          },
+        });
+        return new Response(body, {
+          headers: { "content-type": "text/event-stream" },
+        });
+      }),
+    );
+    const pending = sendMessage("How much did I spend?");
+    await vi.waitFor(() => expect(signal).toBeTruthy());
+    expect(signal!.aborted).toBe(false);
+    newChat();
+    expect(signal!.aborted).toBe(true);
+    await pending;
+    const { result } = renderHook(() => useAssistant());
+    expect(result.current.messages).toEqual([]);
+    expect(result.current.error).toBeNull();
+  });
+
+  it("shows the reason when a streamed answer fails", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(
+            `data: ${JSON.stringify({ type: "error", code: "local_llm_unreachable", message: "Could not reach the local model server." })}\n\n`,
+            { headers: { "content-type": "text/event-stream" } },
+          ),
+      ),
+    );
+    await sendMessage("Hello");
+    const { result } = renderHook(() => useAssistant());
+    expect(result.current.error).toBe("Could not reach the local model server.");
+    expect(result.current.sending).toBe(false);
+  });
+
   it("sends the earlier turns with a follow-up", async () => {
     const calls = fakeBackend({ "POST /local-llm/chat": reply });
     await sendMessage("First");

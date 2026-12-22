@@ -1,3 +1,4 @@
+import type { KeyboardEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMeasuredWidth } from "../../hooks/useMeasuredWidth";
 import { summaryPath } from "../../lib/analytics";
@@ -33,8 +34,10 @@ function bandColor(band: FlowBand, index: number): string {
 }
 
 /**
- * A curved band from one bar to the middle. Both ends keep the band's share of the money, so the
- * widths add up along the way. Pure.
+ * A curved band from one bar to the middle, `thickness` thick where it starts and `endThickness`
+ * where it ends. A side's bars leave gaps between them and the middle bar does not, so a band is a
+ * little thinner at its own bar than at the middle: each end then fits its bar exactly, and the
+ * bands still add up to the middle bar. Pure.
  */
 export function flowPath(
   x1: number,
@@ -42,9 +45,10 @@ export function flowPath(
   x2: number,
   y2: number,
   thickness: number,
+  endThickness: number = thickness,
 ): string {
   const mid = (x1 + x2) / 2;
-  return `M${x1},${y1}C${mid},${y1} ${mid},${y2} ${x2},${y2}V${y2 + thickness}C${mid},${y2 + thickness} ${mid},${y1 + thickness} ${x1},${y1 + thickness}Z`;
+  return `M${x1},${y1}C${mid},${y1} ${mid},${y2} ${x2},${y2}V${y2 + endThickness}C${mid},${y2 + endThickness} ${mid},${y1 + thickness} ${x1},${y1 + thickness}Z`;
 }
 
 /**
@@ -79,7 +83,8 @@ export function CashFlowMap({
   const labelWidth = narrow ? 110 : 200;
   const barWidth = 10;
   const gap = 8;
-  const top = 8;
+  // Room above the plot for the middle bar's total.
+  const top = 22;
   // Tall enough that every label has its own line.
   const drawn = Math.max(
     height,
@@ -146,6 +151,7 @@ export function CashFlowMap({
                 top + s.y,
                 centreX,
                 fromCentre[i]!,
+                s.height,
                 s.amountMinor * scale,
               )}
               fill={bandColor(s, i)}
@@ -159,6 +165,13 @@ export function CashFlowMap({
               rx={2}
               fill={bandColor(s, i)}
             />
+            {Math.abs(sourceLabels[i]! - (s.y + s.height / 2)) > 4 && (
+              <polyline
+                points={`${leftX - 1},${top + s.y + s.height / 2} ${leftX - 6},${top + sourceLabels[i]!}`}
+                fill="none"
+                className="stroke-slate-300 dark:stroke-slate-600"
+              />
+            )}
             <text
               x={leftX - 8}
               y={top + sourceLabels[i]! + 4}
@@ -176,13 +189,38 @@ export function CashFlowMap({
           <g
             key={t.key}
             onClick={() => open(t)}
-            className={t.kind === "category" ? "cursor-pointer" : undefined}
+            // A category opens its transactions from the keyboard too, as a link.
+            {...(t.kind === "category"
+              ? {
+                  role: "link",
+                  tabIndex: 0,
+                  "aria-label": `${t.label}: ${money(t.amountMinor)}. Open its transactions.`,
+                  onKeyDown: (e: KeyboardEvent<SVGGElement>) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      open(t);
+                    }
+                  },
+                }
+              : {})}
+            className={
+              t.kind === "category"
+                ? "cursor-pointer outline-none focus-visible:[&>rect]:stroke-brand-600 focus-visible:[&>rect]:stroke-2 focus-visible:[&>text]:underline"
+                : undefined
+            }
           >
             <title>
               {`${t.kind === "category" ? rolledUpTitle(t.label, childrenOf?.(t.label) ?? []) : t.label}: ${money(t.amountMinor)}${t.kind === "category" ? ". Click for its transactions." : ""}`}
             </title>
             <path
-              d={flowPath(centreX, toCentre[i]!, rightX, top + t.y, t.amountMinor * scale)}
+              d={flowPath(
+                centreX,
+                toCentre[i]!,
+                rightX,
+                top + t.y,
+                t.amountMinor * scale,
+                t.height,
+              )}
               fill={bandColor(t, i)}
               fillOpacity={0.28}
             />
@@ -194,6 +232,13 @@ export function CashFlowMap({
               rx={2}
               fill={bandColor(t, i)}
             />
+            {Math.abs(targetLabels[i]! - (t.y + t.height / 2)) > 4 && (
+              <polyline
+                points={`${rightX + barWidth + 1},${top + t.y + t.height / 2} ${rightX + barWidth + 6},${top + targetLabels[i]!}`}
+                fill="none"
+                className="stroke-slate-300 dark:stroke-slate-600"
+              />
+            )}
             <text
               x={rightX + barWidth + 8}
               y={top + targetLabels[i]! + 4}
@@ -214,6 +259,14 @@ export function CashFlowMap({
           rx={1.5}
           className="fill-slate-300 dark:fill-slate-600"
         />
+        <text
+          x={centreX}
+          y={top + (plot - model.totalMinor * scale) / 2 - 8}
+          textAnchor="middle"
+          className="fill-slate-500 text-[11px] tabular-nums dark:fill-slate-400"
+        >
+          {money(model.totalMinor)}
+        </text>
       </svg>
     </div>
   );

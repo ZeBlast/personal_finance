@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useMeasuredWidth } from "../../hooks/useMeasuredWidth";
 import { drawnSize, roundTicks } from "./math";
 
@@ -53,6 +54,8 @@ export function ColumnChart({
   drawToWidth?: boolean;
 }) {
   const measured = useMeasuredWidth();
+  /** The period under the pointer, or chosen with the arrow keys. */
+  const [active, setActive] = useState<number | null>(null);
   const { width, height } = drawToWidth
     ? drawnSize(measured.width)
     : { width: DEFAULT_WIDTH, height: DEFAULT_HEIGHT };
@@ -73,6 +76,18 @@ export function ColumnChart({
   const barW = Math.min(22, (groupW * 0.7) / Math.max(1, series.length));
   const axis = formatAxis ?? format;
   const gridValues = range.values;
+  // As many period labels as fit, about one per 44px (twelve months in a narrow widget crowd).
+  const labelEvery = Math.max(1, Math.ceil(groups.length / Math.max(2, Math.floor(plotW / 44))));
+  const shownActive = active !== null && active < groups.length ? active : null;
+  const share = shownActive === null ? 0 : (LEFT + (shownActive + 0.5) * groupW) / width;
+  const step = (by: number) =>
+    setActive((a) =>
+      a === null
+        ? by > 0
+          ? 0
+          : groups.length - 1
+        : Math.min(groups.length - 1, Math.max(0, a + by)),
+    );
 
   const summary = groups
     .map(
@@ -82,13 +97,46 @@ export function ColumnChart({
     .join("; ");
 
   return (
-    <div ref={measured.ref} className={fit ? "flex h-full min-h-0 flex-col" : undefined}>
+    <div ref={measured.ref} className={fit ? "relative flex h-full min-h-0 flex-col" : "relative"}>
       <svg
         viewBox={`0 0 ${width} ${height}`}
         role="img"
         aria-label={summary || "No data"}
-        className={fit ? "min-h-0 w-full flex-1" : "h-auto w-full"}
+        tabIndex={groups.length > 0 ? 0 : undefined}
+        className={`rounded outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${fit ? "min-h-0 w-full flex-1" : "h-auto w-full"}`}
+        // Hover, a tap, or the arrow keys once focused show a period's figures.
+        onPointerMove={(e) => {
+          const box = e.currentTarget.getBoundingClientRect();
+          if (box.width === 0) return;
+          const vx = ((e.clientX - box.left) / box.width) * width;
+          const i = Math.floor((vx - LEFT) / groupW);
+          setActive(i >= 0 && i < groups.length ? i : null);
+        }}
+        onPointerDown={(e) => {
+          const box = e.currentTarget.getBoundingClientRect();
+          if (box.width === 0) return;
+          const vx = ((e.clientX - box.left) / box.width) * width;
+          const i = Math.floor((vx - LEFT) / groupW);
+          setActive(i >= 0 && i < groups.length ? i : null);
+        }}
+        onPointerLeave={() => setActive(null)}
+        onBlur={() => setActive(null)}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+            e.preventDefault();
+            step(e.key === "ArrowLeft" ? -1 : 1);
+          } else if (e.key === "Escape") setActive(null);
+        }}
       >
+        {shownActive !== null && (
+          <rect
+            x={LEFT + shownActive * groupW}
+            y={TOP}
+            width={groupW}
+            height={height - TOP - BOTTOM}
+            className="fill-slate-100 dark:fill-slate-800"
+          />
+        )}
         {gridValues.map((value) => (
           <g key={value}>
             <line
@@ -138,18 +186,46 @@ export function ColumnChart({
                   </rect>
                 );
               })}
-              <text
-                x={groupX + groupW / 2}
-                y={height - 8}
-                textAnchor="middle"
-                className={labelClass}
-              >
-                {group.label}
-              </text>
+              {(gi % labelEvery === 0 || gi === shownActive) && (
+                <text
+                  x={groupX + groupW / 2}
+                  y={height - 8}
+                  textAnchor="middle"
+                  className={labelClass}
+                >
+                  {group.label}
+                </text>
+              )}
             </g>
           );
         })}
       </svg>
+      {shownActive !== null && (
+        <div
+          role="status"
+          className="pointer-events-none absolute top-0 z-10 min-w-32 rounded-md border border-slate-200 bg-white/95 px-2.5 py-1.5 text-xs shadow-md dark:border-slate-600 dark:bg-slate-800/95"
+          style={
+            share > 0.6 ? { right: `${(1 - share) * 100 + 2}%` } : { left: `${share * 100 + 2}%` }
+          }
+        >
+          <div className="mb-0.5 font-medium">{groups[shownActive]!.label}</div>
+          {series.map((s, si) => (
+            <div key={s.key} className="flex items-center justify-between gap-3">
+              <span className="flex items-center gap-1">
+                <span
+                  aria-hidden="true"
+                  className="inline-block h-2 w-2 rounded-sm"
+                  style={{ backgroundColor: s.color }}
+                />
+                {s.label}
+              </span>
+              <span className="font-medium tabular-nums">
+                {format(groups[shownActive]!.values[si] ?? 0)}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
       {series.length > 1 && (
         <ul className="mt-1 flex flex-wrap gap-3 text-xs text-slate-600 dark:text-slate-300">
           {series.map((s) => (

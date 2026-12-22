@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { LineChart } from "../components/charts/LineChart";
+import { BRAND_COLOR, GAIN_COLOR, NEUTRAL_COLOR } from "../components/charts/palette";
 import { Loading } from "../components/common/Loading";
 import { ScenarioPicker, useChosenScenario } from "../components/views/ScenarioPicker";
 import { useApi } from "../hooks/useApi";
@@ -201,13 +202,20 @@ export function OutlookPage() {
             formatAxis={formatAxisMoney}
             // A projection, one point a year: dots on every point of three lines only add noise.
             dots={false}
+            // Compared with a scenario: how things are now, dashed, against the scenario. Otherwise
+            // the likely range is shaded, with the middle estimate as the line through it.
+            band={
+              withScenario && pick.chosen
+                ? undefined
+                : { low: "low", high: "high", color: BRAND_COLOR }
+            }
             series={
               withScenario && pick.chosen
                 ? [
                     {
                       key: "mid",
                       label: "As you are (middle growth)",
-                      color: "#92a2a4",
+                      color: NEUTRAL_COLOR,
                       dashed: true,
                       points: outlook.points.map((p) => ({
                         date: `${p.year}-01-01`,
@@ -217,7 +225,7 @@ export function OutlookPage() {
                     {
                       key: "scenario",
                       label: `With ${pick.chosen.name} (middle growth)`,
-                      color: "#2a8f88",
+                      color: BRAND_COLOR,
                       points: withScenario.points.map((p) => ({
                         date: `${p.year}-01-01`,
                         value: p.mid,
@@ -228,7 +236,7 @@ export function OutlookPage() {
                     {
                       key: "high",
                       label: "High growth",
-                      color: "#3a944b",
+                      color: GAIN_COLOR,
                       points: outlook.points.map((p) => ({
                         date: `${p.year}-01-01`,
                         value: p.high,
@@ -237,7 +245,7 @@ export function OutlookPage() {
                     {
                       key: "mid",
                       label: "Middle",
-                      color: "#2a8f88",
+                      color: BRAND_COLOR,
                       points: outlook.points.map((p) => ({
                         date: `${p.year}-01-01`,
                         value: p.mid,
@@ -246,7 +254,7 @@ export function OutlookPage() {
                     {
                       key: "low",
                       label: "Low growth",
-                      color: "#92a2a4",
+                      color: NEUTRAL_COLOR,
                       points: outlook.points.map((p) => ({
                         date: `${p.year}-01-01`,
                         value: p.low,

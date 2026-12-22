@@ -3,6 +3,8 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "rea
 import { useNavigate } from "react-router-dom";
 import { useApi } from "../../hooks/useApi";
 import { useCategories } from "../../hooks/useCategories";
+import { useMeasuredWidth } from "../../hooks/useMeasuredWidth";
+import { drawnSize } from "../charts/math";
 import { colorAt } from "../charts/palette";
 import {
   firstActiveBucket,
@@ -245,6 +247,8 @@ export function CategoryExplorer() {
   const [o, setO] = useState<Options>(load);
   const [catSearch, setCatSearch] = useState("");
   const [hover, setHover] = useState<number | null>(null);
+  // Drawn at its real width, like the app's other charts, so its text stays the same size.
+  const measured = useMeasuredWidth(760);
   const set = (patch: Partial<Options>) => setO((prev) => ({ ...prev, ...patch }));
   useEffect(() => {
     try {
@@ -310,8 +314,8 @@ export function CategoryExplorer() {
   const visible = series.filter((s) => !o.hidden.includes(s.key));
 
   // Chart geometry.
-  const W = 760;
-  const H = 280;
+  const W = Math.max(240, Math.round(measured.width));
+  const H = Math.max(200, drawnSize(W).height);
   const pad = { l: 56, r: 30, t: 12, b: 34 };
   const allBuckets = data?.buckets ?? [];
   const buckets = allBuckets.slice(start);
@@ -346,7 +350,8 @@ export function CategoryExplorer() {
   const fmt = formatFor(o.measure);
   const axis = axisFor(o.measure);
   const bars = o.chart === "bars" || o.chart === "stacked";
-  const labelEvery = Math.max(1, Math.ceil(n / 12));
+  // As many period labels as fit, about one per 64px.
+  const labelEvery = Math.max(1, Math.ceil(n / Math.max(2, Math.floor((W - pad.l - pad.r) / 64))));
   const centerOf = (i: number) => (bars ? xBar(i) + slot / 2 : x(i));
 
   // A period's transactions: in the categories of the lines on show (all of them, not only one).
@@ -378,7 +383,10 @@ export function CategoryExplorer() {
         : `${o.categories.length} categories`;
 
   return (
-    <section className="space-y-3 rounded-lg border border-slate-200 p-4 dark:border-slate-700">
+    <section
+      ref={measured.ref}
+      className="space-y-3 rounded-lg border border-slate-200 p-4 dark:border-slate-700"
+    >
       <div>
         <h2 className="text-lg font-semibold">Transactions by category over time</h2>
         <p className="text-sm text-slate-500 dark:text-slate-400">
@@ -601,10 +609,28 @@ export function CategoryExplorer() {
         <div className="relative">
           <svg
             viewBox={`0 0 ${W} ${H}`}
-            className="h-auto w-full select-none"
+            className="h-auto w-full rounded outline-none select-none focus-visible:ring-2 focus-visible:ring-brand-500"
             role="img"
-            aria-label={`${measureLabel(o.measure, flow)} by ${o.interval}, ${data.from} to ${data.to}`}
+            tabIndex={0}
+            aria-label={`${measureLabel(o.measure, flow)} by ${o.interval}, ${data.from} to ${data.to}. Use the left and right arrow keys to step through the periods, and Enter to see a period's transactions.`}
             onPointerLeave={() => setHover(null)}
+            onBlur={() => setHover(null)}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+                e.preventDefault();
+                const step = e.key === "ArrowLeft" ? -1 : 1;
+                setHover((h) =>
+                  h === null ? (step < 0 ? n - 1 : 0) : Math.min(n - 1, Math.max(0, h + step)),
+                );
+              } else if (e.key === "Home" || e.key === "End") {
+                e.preventDefault();
+                setHover(e.key === "Home" ? 0 : n - 1);
+              } else if (e.key === "Enter" && hover !== null) {
+                openPeriod(hover);
+              } else if (e.key === "Escape") {
+                setHover(null);
+              }
+            }}
           >
             {ticks.map((t) => (
               <g key={t}>
@@ -620,7 +646,7 @@ export function CategoryExplorer() {
                   x={pad.l - 6}
                   y={y(t) + 4}
                   textAnchor="end"
-                  className="fill-slate-500 text-[10px]"
+                  className="fill-slate-500 text-[11px]"
                 >
                   {axis(t)}
                 </text>
@@ -633,7 +659,7 @@ export function CategoryExplorer() {
                   x={centerOf(i)}
                   y={H - 12}
                   textAnchor="middle"
-                  className="fill-slate-500 text-[10px]"
+                  className="fill-slate-500 text-[11px]"
                 >
                   {b.label.replace("Week of ", "")}
                 </text>
@@ -773,6 +799,7 @@ export function CategoryExplorer() {
             {buckets.map((b, i) => (
               <rect
                 key={`hit-${b.key}`}
+                aria-hidden="true"
                 x={bars ? xBar(i) : x(i) - (W - pad.l - pad.r) / Math.max(1, n - 1) / 2}
                 width={bars ? slot : (W - pad.l - pad.r) / Math.max(1, n - 1)}
                 y={pad.t}
@@ -789,6 +816,7 @@ export function CategoryExplorer() {
 
           {hover !== null && buckets[hover] && (
             <div
+              role="status"
               className="pointer-events-none absolute top-2 z-10 min-w-44 rounded-md border border-slate-200 bg-white/95 p-2 text-xs shadow dark:border-slate-700 dark:bg-slate-900/95"
               style={centerOf(hover) / W > 0.6 ? { left: 8 } : { right: 8 }}
             >
