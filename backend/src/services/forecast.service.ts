@@ -594,7 +594,7 @@ export function cashForecast(
     if (owed && t && bill.next) {
       // Every statement after the latest, as far as the forecast reaches.
       const dues: string[] = [];
-      for (let closes = bill.next.closesOn; ; ) {
+      for (let closes = bill.next.closesOn; ;) {
         const due = dueAfter(closes, bill.settings!.dueDay);
         if (due > end) break;
         dues.push(due);

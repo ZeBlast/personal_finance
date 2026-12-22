@@ -86,7 +86,7 @@ function datesAcross(
   }
   const out: string[] = [];
   let at = anchor;
-  for (let start = from; start <= to; ) {
+  for (let start = from; start <= to;) {
     const stop = addDays(start, 364) < to ? addDays(start, 364) : to;
     const found = seriesDatesIn(at, cadence, start, stop);
     out.push(...found);

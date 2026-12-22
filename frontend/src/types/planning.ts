@@ -227,11 +227,7 @@ export interface Attachment {
 }
 
 export type ReviewReason =
-  | "uncategorized"
-  | "new_merchant"
-  | "unusual_amount"
-  | "large"
-  | "duplicate";
+  "uncategorized" | "new_merchant" | "unusual_amount" | "large" | "duplicate";
 
 export interface ReviewQueue {
   items: Array<{ transaction: Transaction; reasons: ReviewReason[] }>;
@@ -320,12 +316,7 @@ export interface RenewalItem {
 
 /** Cadences the backend's scenario adjustments accept. */
 export type ScenarioCadence =
-  | "weekly"
-  | "biweekly"
-  | "semimonthly"
-  | "monthly"
-  | "quarterly"
-  | "yearly";
+  "weekly" | "biweekly" | "semimonthly" | "monthly" | "quarterly" | "yearly";
 
 /** One change a what-if scenario lays over the forecast (see backend/src/services/scenario.service.ts). */
 export type ScenarioAdjustment =
