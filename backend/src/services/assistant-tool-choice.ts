@@ -93,15 +93,17 @@ export function chooseTools(turns: readonly ToolChoiceTurn[]): string[] | null {
       for (const tool of group.tools) chosen.add(tool);
     }
   }
-  // A question that names nothing we know of gets every tool rather than a guess.
-  if (!matchedNewest && !looksLikeFollowUp(newest)) return null;
+  // A question that names nothing we know of gets every tool rather than a guess, unless it
+  // leans on the one before it, or refines a change that was just suggested.
+  const refinesChange = lastAnswer.includes(CHANGE_NOTE);
+  if (!matchedNewest && !refinesChange && !looksLikeFollowUp(newest)) return null;
 
   for (const q of questions.slice(0, -1)) {
     for (const group of GROUPS) {
       if (group.words.test(q.content)) for (const tool of group.tools) chosen.add(tool);
     }
   }
-  if (lastAnswer.includes(CHANGE_NOTE)) {
+  if (refinesChange) {
     chosen.add("propose_change");
     chosen.add("list_merchants");
   }
