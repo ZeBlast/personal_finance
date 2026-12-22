@@ -6,6 +6,7 @@ import { budgetMonth } from "./budget.service.js";
 import { capHoldBack } from "./cap-holdback.js";
 import { cardTerms, debtOverview, planPayment, type PaymentPlan } from "./debt.service.js";
 import { listGoals, type GoalDto } from "./goal.service.js";
+import { loanSchedule, loanStartDate } from "./loan-math.js";
 import { AppError } from "../utils/errors.js";
 import { listAccounts } from "./account.service.js";
 import { closingDates, dueAfter, listBills, type CardBill } from "./bills.service.js";
@@ -53,7 +54,8 @@ import type { ScenarioAdjustment } from "./scenario.service.js";
  *
  * A what-if scenario's adjustments are applied on top of all of this, to the forecast's own copy of
  * the inputs: a one-off or recurring amount is added, a recurring or expected series is stopped or
- * changed from a day, and a goal's contribution is swapped for another.
+ * changed from a day, a goal's contribution is swapped for another, and a new loan's monthly
+ * payments go out (with the money borrowed coming in first, when it goes to the bank accounts).
  *
  * It is an estimate, and says what each day's change is made of so the user can judge it.
  */
@@ -592,7 +594,7 @@ export function cashForecast(
     if (owed && t && bill.next) {
       // Every statement after the latest, as far as the forecast reaches.
       const dues: string[] = [];
-      for (let closes = bill.next.closesOn; ;) {
+      for (let closes = bill.next.closesOn; ; ) {
         const due = dueAfter(closes, bill.settings!.dueDay);
         if (due > end) break;
         dues.push(due);
@@ -716,6 +718,23 @@ export function cashForecast(
           amountMinor: a.amountMinor,
           source: "scenario",
           cadence: a.cadence,
+        });
+      }
+    } else if (a.kind === "loan") {
+      if (a.intoCash) {
+        add(loanStartDate(a.firstPaymentDate), {
+          label: `${a.label} (borrowed)`,
+          amountMinor: a.amountMinor,
+          source: "scenario",
+        });
+      }
+      for (const p of loanSchedule(a)) {
+        if (p.date > end) break;
+        add(p.date, {
+          label: `${a.label} payment`,
+          amountMinor: -p.paymentMinor,
+          source: "scenario",
+          cadence: "monthly",
         });
       }
     }

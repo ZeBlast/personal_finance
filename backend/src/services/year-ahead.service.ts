@@ -21,13 +21,16 @@ import {
   usualByLeaf,
   usualLines,
 } from "./plan-dates.js";
+import type { ScenarioAdjustment } from "./scenario.service.js";
 import { getSettings } from "./settings.service.js";
+import { scenarioEffects } from "./what-if.service.js";
 
 /**
  * The year ahead: the next twelve months, each with what is expected to come in and go out, and
  * the lumpy things that make one month unlike the others: yearly and quarterly bills, one-off
  * expected payments, months with an extra paycheck, goal dates, debts paid off and the dates
- * saved-up funds are for. Month by month rather than day by day, so it can look a year out.
+ * saved-up funds are for. Month by month rather than day by day, so it can look a year out. A
+ * what-if scenario's changes can be laid over it, as the cash forecast does for its days.
  */
 
 export type YearItemKind =
@@ -37,7 +40,9 @@ export type YearItemKind =
   | "extra_paycheck"
   | "goal_date"
   | "debt_paid_off"
-  | "fund_target";
+  | "fund_target"
+  /** One of a what-if scenario's own amounts or loan milestones. */
+  | "scenario";
 
 export interface YearItem {
   date: string;
@@ -70,7 +75,14 @@ const MONTHS = 12;
 /** How many paydays a month usually has on a schedule; one more is an extra paycheck. */
 const USUAL_PAYDAYS: Partial<Record<string, number>> = { weekly: 4, biweekly: 2 };
 
-export function yearAhead(db: AppDb, options: { today?: string | undefined } = {}): YearAhead {
+export function yearAhead(
+  db: AppDb,
+  options: {
+    today?: string | undefined;
+    /** A what-if scenario's changes laid over the months (nothing is stored). */
+    adjustments?: ScenarioAdjustment[] | undefined;
+  } = {},
+): YearAhead {
   const today = options.today ?? localToday();
   if (!isRealDate(today)) throw new AppError(400, "invalid_date", "Use a real day.");
   const settings = getSettings(db);
@@ -199,6 +211,19 @@ export function yearAhead(db: AppDb, options: { today?: string | undefined } = {
       items,
     };
   });
+
+  if (options.adjustments && options.adjustments.length > 0) {
+    const effects = scenarioEffects(db, options.adjustments, { today, months: MONTHS });
+    effects.months.forEach((e, k) => {
+      const m = out[k]!;
+      m.incomeMinor += e.incomeMinor;
+      m.billsMinor += e.spendingMinor;
+      m.netMinor = m.incomeMinor - m.billsMinor - m.capsMinor - m.usualMinor;
+      m.short = m.netMinor < 0;
+      m.items.push(...e.items.map((i) => ({ ...i, kind: "scenario" as const })));
+      m.items.sort((a, b) => a.date.localeCompare(b.date));
+    });
+  }
 
   return { currency: settings.currency, today, months: out };
 }

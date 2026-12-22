@@ -227,7 +227,11 @@ export interface Attachment {
 }
 
 export type ReviewReason =
-  "uncategorized" | "new_merchant" | "unusual_amount" | "large" | "duplicate";
+  | "uncategorized"
+  | "new_merchant"
+  | "unusual_amount"
+  | "large"
+  | "duplicate";
 
 export interface ReviewQueue {
   items: Array<{ transaction: Transaction; reasons: ReviewReason[] }>;
@@ -316,7 +320,12 @@ export interface RenewalItem {
 
 /** Cadences the backend's scenario adjustments accept. */
 export type ScenarioCadence =
-  "weekly" | "biweekly" | "semimonthly" | "monthly" | "quarterly" | "yearly";
+  | "weekly"
+  | "biweekly"
+  | "semimonthly"
+  | "monthly"
+  | "quarterly"
+  | "yearly";
 
 /** One change a what-if scenario lays over the forecast (see backend/src/services/scenario.service.ts). */
 export type ScenarioAdjustment =
@@ -335,7 +344,19 @@ export type ScenarioAdjustment =
       fromDate: string;
       amountMinor: number | null;
     }
-  | { kind: "goal"; goalId: number; forecast: { monthlyMinor: number; day: number } | null };
+  | { kind: "goal"; goalId: number; forecast: { monthlyMinor: number; day: number } | null }
+  | {
+      kind: "loan";
+      label: string;
+      /** What is borrowed. */
+      amountMinor: number;
+      /** Yearly rate in basis points (6.5% is 650). */
+      aprBps: number;
+      termMonths: number;
+      firstPaymentDate: string;
+      /** The money borrowed comes into the bank accounts (a personal loan), not to a seller. */
+      intoCash: boolean;
+    };
 
 export interface Scenario {
   id: number;
@@ -356,4 +377,34 @@ export interface ScenarioComparison {
   endChangeMinor: number;
   /** Indexes of changes that matched nothing in this forecast window. */
   unmatched: number[];
+}
+
+/** What a saved scenario changes month by month (see backend/src/services/what-if.service.ts). */
+export interface ScenarioEffects {
+  scenario: { id: number; name: string };
+  currency: string;
+  today: string;
+  months: Array<{
+    month: string;
+    /** How much more comes in (less when below zero). */
+    incomeMinor: number;
+    /** How much more goes out (less when below zero). */
+    spendingMinor: number;
+    /** What the scenario's new loans have owing at the month's end. */
+    loanOwedMinor: number;
+    items: Array<{ date: string; label: string; amountMinor: number }>;
+  }>;
+  loans: Array<{
+    label: string;
+    amountMinor: number;
+    aprBps: number;
+    termMonths: number;
+    paymentMinor: number;
+    firstPaymentDate: string;
+    lastPaymentDate: string;
+    totalInterestMinor: number;
+    intoCash: boolean;
+  }>;
+  /** Changes these longer views leave out: a goal's contribution, or a payment that isn't found. */
+  notCounted: Array<{ index: number; reason: "goal" | "unmatched" }>;
 }

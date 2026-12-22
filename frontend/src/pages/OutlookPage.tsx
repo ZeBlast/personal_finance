@@ -1,12 +1,18 @@
 import { useMemo, useState } from "react";
 import { LineChart } from "../components/charts/LineChart";
 import { Loading } from "../components/common/Loading";
+import { ScenarioPicker, useChosenScenario } from "../components/views/ScenarioPicker";
 import { useApi } from "../hooks/useApi";
 import { formatAxisMoney, formatMinor } from "../lib/money";
 import { defaultSaving, projectOutlook } from "../lib/outlook";
 import { today } from "../lib/period";
+import { differenceText } from "../lib/scenarios";
 import { formatDay } from "../lib/time";
+import type { ScenarioEffects } from "../types/planning";
 import type { OutlookInputs } from "../types/planTools";
+
+/** Sixty years of months: as far as the outlook looks (the backend's limit too). */
+const MAX_EFFECT_MONTHS = 720;
 
 const inputClass =
   "mt-1 w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-sm dark:border-slate-600 dark:bg-slate-900";
@@ -31,18 +37,36 @@ export function OutlookPage() {
   const currency = data?.currency ?? "USD";
   const money = (n: number) => formatMinor(n, currency);
 
-  const outlook = useMemo(() => {
+  const pick = useChosenScenario();
+  const effects = useApi<ScenarioEffects>(
+    pick.chosen
+      ? `/forecast/scenarios/${pick.chosen.id}/effects?months=${MAX_EFFECT_MONTHS}&today=${today()}`
+      : null,
+  );
+  const options = useMemo(() => {
     if (!data) return null;
     const perMonth = saving === null ? defaultSaving(data) : Math.round(numberOr(saving, 0) * 100);
-    return projectOutlook(data, {
+    return {
       years: Math.min(60, Math.max(1, Math.round(numberOr(years, 30)))),
       savingPerMonthMinor: Math.max(0, perMonth),
-      rates: [numberOr(low, 3) / 100, numberOr(mid, 5) / 100, numberOr(high, 7) / 100],
+      rates: [numberOr(low, 3) / 100, numberOr(mid, 5) / 100, numberOr(high, 7) / 100] as const,
       multiple: Math.max(1, numberOr(multiple, 25)),
-    });
+    };
   }, [data, saving, years, low, mid, high, multiple]);
+  const outlook = useMemo(
+    () => (data && options ? projectOutlook(data, options) : null),
+    [data, options],
+  );
+  const withScenario = useMemo(
+    () =>
+      data && options && pick.chosen && effects.data
+        ? projectOutlook(data, options, effects.data)
+        : null,
+    [data, options, pick.chosen, effects.data],
+  );
 
   const last = outlook?.points.at(-1);
+  const lastWith = withScenario?.points.at(-1);
   const startYear = Number((data?.today ?? "2000").slice(0, 4));
   const milestones: Array<{ when: string; what: string }> = [];
   if (data && outlook) {
@@ -65,6 +89,14 @@ export function OutlookPage() {
       if (g.targetDate)
         milestones.push({ when: formatDay(g.targetDate), what: `${g.name} reached` });
     }
+    if (withScenario && effects.data) {
+      for (const loan of effects.data.loans) {
+        milestones.push({
+          when: formatDay(loan.lastPaymentDate),
+          what: `${loan.label} paid off (${money(loan.paymentMinor)} a month, in the scenario)`,
+        });
+      }
+    }
     milestones.push(
       outlook.workOptionalYear === null
         ? {
@@ -80,13 +112,20 @@ export function OutlookPage() {
 
   return (
     <section className="max-w-6xl space-y-4">
-      <div>
-        <h1 className="text-2xl font-semibold">Long-range outlook</h1>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          {last
-            ? `About ${money(last.mid)} of net worth by ${last.year}, between ${money(last.low)} and ${money(last.high)}.`
-            : "Where your net worth could be in the years ahead."}
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold">Long-range outlook</h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            {last && lastWith && pick.chosen
+              ? `With “${pick.chosen.name}”: about ${money(lastWith.mid)} of net worth by ${lastWith.year}, ${differenceText(lastWith.mid - last.mid, currency)} than as you are (${money(last.mid)}).`
+              : last
+                ? `About ${money(last.mid)} of net worth by ${last.year}, between ${money(last.low)} and ${money(last.high)}.`
+                : "Where your net worth could be in the years ahead."}
+          </p>
+        </div>
+        <div className="w-60">
+          <ScenarioPicker scenarios={pick.scenarios} chosen={pick.chosen} onChoose={pick.choose} />
+        </div>
       </div>
       {error && (
         <p role="alert" className="text-sm text-red-600 dark:text-red-400">
@@ -162,26 +201,59 @@ export function OutlookPage() {
             formatAxis={formatAxisMoney}
             // A projection, one point a year: dots on every point of three lines only add noise.
             dots={false}
-            series={[
-              {
-                key: "high",
-                label: "High growth",
-                color: "#3a944b",
-                points: outlook.points.map((p) => ({ date: `${p.year}-01-01`, value: p.high })),
-              },
-              {
-                key: "mid",
-                label: "Middle",
-                color: "#2a8f88",
-                points: outlook.points.map((p) => ({ date: `${p.year}-01-01`, value: p.mid })),
-              },
-              {
-                key: "low",
-                label: "Low growth",
-                color: "#92a2a4",
-                points: outlook.points.map((p) => ({ date: `${p.year}-01-01`, value: p.low })),
-              },
-            ]}
+            series={
+              withScenario && pick.chosen
+                ? [
+                    {
+                      key: "mid",
+                      label: "As you are (middle growth)",
+                      color: "#92a2a4",
+                      dashed: true,
+                      points: outlook.points.map((p) => ({
+                        date: `${p.year}-01-01`,
+                        value: p.mid,
+                      })),
+                    },
+                    {
+                      key: "scenario",
+                      label: `With ${pick.chosen.name} (middle growth)`,
+                      color: "#2a8f88",
+                      points: withScenario.points.map((p) => ({
+                        date: `${p.year}-01-01`,
+                        value: p.mid,
+                      })),
+                    },
+                  ]
+                : [
+                    {
+                      key: "high",
+                      label: "High growth",
+                      color: "#3a944b",
+                      points: outlook.points.map((p) => ({
+                        date: `${p.year}-01-01`,
+                        value: p.high,
+                      })),
+                    },
+                    {
+                      key: "mid",
+                      label: "Middle",
+                      color: "#2a8f88",
+                      points: outlook.points.map((p) => ({
+                        date: `${p.year}-01-01`,
+                        value: p.mid,
+                      })),
+                    },
+                    {
+                      key: "low",
+                      label: "Low growth",
+                      color: "#92a2a4",
+                      points: outlook.points.map((p) => ({
+                        date: `${p.year}-01-01`,
+                        value: p.low,
+                      })),
+                    },
+                  ]
+            }
           />
 
           <div>
@@ -200,6 +272,11 @@ export function OutlookPage() {
             over each month goes into them, less card payments while the payoff plan runs; cash and
             other assets stay as they are; debts follow your debt payoff plan. Starting from{" "}
             {money(data.netWorthMinor)} of net worth today.
+            {withScenario &&
+              " With a scenario, its extra money in and out each year goes into or comes out of the investments, and its loans count as debt until paid off. What a loan buys, like a car, isn't counted as something you own."}
+            {withScenario &&
+              effects.data?.notCounted.some((n) => n.reason === "goal") &&
+              " A change to a goal's contribution isn't counted here, since money set aside is still yours."}
           </p>
         </>
       )}

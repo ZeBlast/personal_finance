@@ -13,6 +13,8 @@ export interface LineSeries {
   label: string;
   color: string;
   points: LinePoint[];
+  /** Draw the whole line dashed, as for a baseline a what-if is compared against. */
+  dashed?: boolean;
 }
 
 const WIDTH = 480;
@@ -180,13 +182,15 @@ const ChartBody = memo(function ChartBody({
             {solid && (
               <path
                 d={solid}
-                pathLength={1}
-                className="pf-draw"
+                // The drawing-in animation is itself a dash, so a dashed line skips it.
+                pathLength={s.dashed ? undefined : 1}
+                className={s.dashed ? undefined : "pf-draw"}
                 fill="none"
                 stroke={s.color}
                 strokeWidth="2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
+                strokeDasharray={s.dashed ? "6 5" : undefined}
               />
             )}
             {dashed && (

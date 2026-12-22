@@ -3,8 +3,10 @@ import { api, errorMessage } from "../api/client";
 import { CategorySelect } from "../components/common/CategorySelect";
 import { Loading } from "../components/common/Loading";
 import { Modal } from "../components/common/Modal";
+import { ScenarioPicker, useChosenScenario } from "../components/views/ScenarioPicker";
 import { useApi } from "../hooks/useApi";
 import { formatMinor } from "../lib/money";
+import { signedMoney } from "../lib/scenarios";
 import { today } from "../lib/period";
 import { fundChoices, fundPlan, itemLabel, shortMonths } from "../lib/planTools";
 import { announceDataChanged } from "../lib/syncEvents";
@@ -125,7 +127,22 @@ function SaveForDialog({
 
 /** Planning > Year ahead: the next twelve months, and the costs that come once a year. */
 export function YearAheadPage() {
-  const { data, error, loading } = useApi<YearAhead>(`/year-ahead?today=${today()}`);
+  const base = useApi<YearAhead>(`/year-ahead?today=${today()}`);
+  const pick = useChosenScenario();
+  const alt = useApi<YearAhead>(
+    pick.chosen ? `/year-ahead?today=${today()}&scenario=${pick.chosen.id}` : null,
+  );
+  // With a scenario chosen, the months are shown as they would be with it.
+  const comparing = pick.chosen !== null && alt.data !== null;
+  const data = comparing ? alt.data : base.data;
+  const error = base.error ?? (pick.chosen ? alt.error : null);
+  const loading = base.loading || (pick.chosen !== null && alt.loading);
+  const changeOf = (month: string): number => {
+    if (!comparing || !base.data || !alt.data) return 0;
+    const b = base.data.months.find((m) => m.month === month);
+    const a = alt.data.months.find((m) => m.month === month);
+    return a && b ? a.netMinor - b.netMinor : 0;
+  };
   const [saving, setSaving] = useState<YearItem | null>(null);
   const currency = data?.currency ?? "USD";
   const money = (n: number) => formatMinor(n, currency);
@@ -138,17 +155,30 @@ export function YearAheadPage() {
     ),
   );
 
+  const yearChange = (data?.months ?? []).reduce((n, m) => n + changeOf(m.month), 0);
+  const withName = comparing && pick.chosen ? `With “${pick.chosen.name}”, ` : "";
   const summary = !data
     ? "The next twelve months, and the costs that do not come every month."
     : short.length === 0
-      ? "Every month of the next twelve covers what is expected."
-      : `${short.length} of the next twelve months ${short.length === 1 ? "is" : "are"} short: ${short.map(monthShort).join(", ")}.`;
+      ? `${withName}${withName ? "every" : "Every"} month of the next twelve covers what is expected.`
+      : `${withName}${short.length} of the next twelve months ${short.length === 1 ? "is" : "are"} short: ${short.map(monthShort).join(", ")}.`;
 
   return (
     <section className="max-w-6xl space-y-4">
-      <div>
-        <h1 className="text-2xl font-semibold">Year ahead</h1>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{summary}</p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold">Year ahead</h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{summary}</p>
+          {comparing && (
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+              Over the twelve months that leaves {signedMoney(yearChange, currency)} compared with
+              how things are now.
+            </p>
+          )}
+        </div>
+        <div className="w-60">
+          <ScenarioPicker scenarios={pick.scenarios} chosen={pick.chosen} onChoose={pick.choose} />
+        </div>
       </div>
       {error && (
         <p role="alert" className="text-sm text-red-600 dark:text-red-400">
@@ -182,6 +212,11 @@ export function YearAheadPage() {
                     {money(Math.abs(m.netMinor))}
                   </span>
                 </div>
+                {comparing && changeOf(m.month) !== 0 && (
+                  <div className="text-right text-xs text-slate-500 tabular-nums dark:text-slate-400">
+                    {signedMoney(changeOf(m.month), currency)} with the scenario
+                  </div>
+                )}
                 <div className="mt-2 space-y-1" aria-hidden="true">
                   <div
                     className="h-1.5 rounded bg-gain-500"

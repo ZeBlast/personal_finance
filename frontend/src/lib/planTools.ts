@@ -19,6 +19,7 @@ const ITEM_LABEL: Record<YearItemKind, string> = {
   goal_date: "Goal date",
   debt_paid_off: "Debt paid off",
   fund_target: "Fund date",
+  scenario: "What-if",
 };
 
 /** What kind of item a year-ahead entry is, in words. Pure. */

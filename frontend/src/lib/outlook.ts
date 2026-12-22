@@ -1,3 +1,4 @@
+import type { ScenarioEffects } from "../types/planning";
 import type { OutlookInputs } from "../types/planTools";
 
 /**
@@ -10,6 +11,10 @@ import type { OutlookInputs } from "../types/planTools";
  * Saving is what is left over each month after spending. Card payments are not spending, so while
  * the plan is paying debt they come out of that; once it is paid off, the loan payments (which
  * were spending) are saved too. It is an estimate: steady rates, no inflation, no taxes.
+ *
+ * A what-if scenario's month-by-month effects can be laid over it: each year, what it adds to money
+ * coming in less what it adds to money going out goes into (or comes out of) the investments, and
+ * what its new loans still owe is subtracted. What a loan buys is not counted as something owned.
  */
 
 export interface OutlookOptions {
@@ -49,7 +54,30 @@ function debtAt(i: OutlookInputs, months: number): number {
   return i.debtFreeMonths === null ? (b[b.length - 1] ?? i.debtMinor) : 0;
 }
 
-export function projectOutlook(i: OutlookInputs, o: OutlookOptions): Outlook {
+/** A year's worth (year `k` from now) of a scenario's extra money: in less out. Pure. */
+function scenarioYear(effects: OutlookEffects | undefined, k: number): number {
+  if (!effects || k < 1) return 0;
+  let n = 0;
+  for (let m = (k - 1) * 12; m < k * 12 && m < effects.months.length; m += 1) {
+    n += effects.months[m]!.incomeMinor - effects.months[m]!.spendingMinor;
+  }
+  return n;
+}
+
+/** What a scenario's loans still owe `k` years from now (at the end of that month). Pure. */
+function scenarioOwed(effects: OutlookEffects | undefined, k: number): number {
+  if (!effects || effects.months.length === 0) return 0;
+  return effects.months[Math.min(k * 12, effects.months.length - 1)]!.loanOwedMinor;
+}
+
+export type OutlookEffects = Pick<ScenarioEffects, "months">;
+
+export function projectOutlook(
+  i: OutlookInputs,
+  o: OutlookOptions,
+  /** A what-if scenario's changes, month by month from this month. */
+  effects?: OutlookEffects,
+): Outlook {
   const startYear = Number(i.today.slice(0, 4));
   const invested = [i.investmentsMinor, i.investmentsMinor, i.investmentsMinor];
   const target = o.multiple * i.monthlySpendingMinor * 12;
@@ -61,8 +89,9 @@ export function projectOutlook(i: OutlookInputs, o: OutlookOptions): Outlook {
       const perMonth = paying
         ? Math.max(0, o.savingPerMonthMinor - i.debtPayments.cardMinor)
         : o.savingPerMonthMinor + i.debtPayments.loanMinor;
+      const extra = scenarioYear(effects, k);
       for (let r = 0; r < 3; r += 1) {
-        invested[r] = invested[r]! * (1 + o.rates[r]!) + perMonth * 12;
+        invested[r] = invested[r]! * (1 + o.rates[r]!) + perMonth * 12 + extra;
       }
     }
     const fixed =
@@ -70,7 +99,8 @@ export function projectOutlook(i: OutlookInputs, o: OutlookOptions): Outlook {
       i.otherAssetsMinor -
       debtAt(i, k * 12) -
       i.debtOutsidePlanMinor -
-      i.debtPaidInFullMinor;
+      i.debtPaidInFullMinor -
+      scenarioOwed(effects, k);
     const [low, mid, high] = invested.map((v) => Math.round(fixed + v)) as [number, number, number];
     points.push({ year: startYear + k, low, mid, high });
     if (workOptionalYear === null && target > 0 && i.cashMinor + invested[1]! >= target) {
