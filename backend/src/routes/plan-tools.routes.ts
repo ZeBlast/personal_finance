@@ -13,6 +13,7 @@ import {
   type Geocoder,
 } from "../services/geocode.service.js";
 import { safetyNet } from "../services/safety-net.service.js";
+import { getScenario } from "../services/scenario.service.js";
 import { yearAhead } from "../services/year-ahead.service.js";
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");
@@ -61,8 +62,12 @@ export function planToolsRoutes(db: AppDb, geocoder: Geocoder): Router {
 
   /** The next twelve months, with their lumpy costs. */
   router.get("/year-ahead", (req, res) => {
-    const q = z.object({ today: day.optional() }).parse(req.query);
-    res.json(yearAhead(db, q));
+    const q = z
+      .object({ today: day.optional(), scenario: z.coerce.number().int().positive().optional() })
+      .parse(req.query);
+    const adjustments =
+      q.scenario === undefined ? undefined : getScenario(db, q.scenario).adjustments;
+    res.json(yearAhead(db, { today: q.today, adjustments }));
   });
 
   /** What the long-range outlook starts from. */

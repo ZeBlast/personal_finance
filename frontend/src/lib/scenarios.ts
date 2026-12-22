@@ -1,5 +1,6 @@
 import type { ScenarioAdjustment, ScenarioComparison } from "../types/planning";
 import { CADENCE_LABEL } from "./insights";
+import { loanPayment, termText } from "./loan";
 import { formatMinor } from "./money";
 import { formatDay } from "./time";
 
@@ -62,6 +63,11 @@ export function describeAdjustment(
       return a.forecast === null
         ? `${name}: stop counting its monthly contribution`
         : `${name}: set aside ${formatMinor(a.forecast.monthlyMinor, currency)} a month, on day ${a.forecast.day}`;
+    }
+    case "loan": {
+      const payment = loanPayment(a.amountMinor, a.aprBps, a.termMonths);
+      const where = a.intoCash ? ", paid into your bank" : "";
+      return `${a.label}: borrow ${formatMinor(a.amountMinor, currency)} at ${a.aprBps / 100}% over ${termText(a.termMonths)}${where}, ${formatMinor(payment, currency)} a month from ${formatDay(a.firstPaymentDate)}`;
     }
   }
 }
@@ -126,11 +132,19 @@ export function comparisonSentence(
   return `With ${name}: ${figures}${low !== 0 && end !== 0 ? " than" : " compared with"} your plan.`;
 }
 
+/** The day of a loan's last payment: the first payment day, term − 1 months on (an estimate a day either way at a month's end). Pure. */
+function loanLastPayment(a: Extract<ScenarioAdjustment, { kind: "loan" }>): string {
+  const [y, m] = a.firstPaymentDate.split("-").map(Number) as [number, number];
+  const total = y * 12 + (m - 1) + a.termMonths - 1;
+  return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, "0")}-${a.firstPaymentDate.slice(8)}`;
+}
+
 /** The note for a change that did nothing in the forecast: ended before today, or matched nothing. Pure. */
 export function unmatchedNote(a: ScenarioAdjustment, today: string, days: number): string {
   const before =
     (a.kind === "one_off" && a.date <= today) ||
-    (a.kind === "recurring" && a.endDate !== null && a.endDate <= today);
+    (a.kind === "recurring" && a.endDate !== null && a.endDate <= today) ||
+    (a.kind === "loan" && a.firstPaymentDate <= today && loanLastPayment(a) <= today);
   return before
     ? "This change is before today, so it doesn't affect the forecast."
     : `This change doesn't match anything in the next ${days} days.`;

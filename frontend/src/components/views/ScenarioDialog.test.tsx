@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeBackend } from "../../test/fakeBackend";
@@ -99,6 +99,47 @@ describe("scenario dialog", () => {
     expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({
       adjustments: [
         { kind: "change_series", target: { seriesKey: "pay|acme" }, amountMinor: null },
+      ],
+    });
+  });
+
+  it("adds a loan with its payment shown, and its down payment as a one-off", async () => {
+    const calls = fakeBackend({
+      "POST /forecast/scenarios": { id: 6, name: "x", adjustments: [], skipped: 0 },
+    });
+    const user = userEvent.setup();
+    open();
+    await user.click(screen.getByRole("button", { name: "New scenario" }));
+    await user.type(screen.getAllByLabelText("Name")[0]!, "New car");
+    await user.click(screen.getByRole("combobox", { name: "What kind of change" }));
+    await user.click(screen.getByRole("option", { name: "A new loan" }));
+    await user.type(screen.getAllByLabelText("Name")[1]!, "Car loan");
+    await user.type(screen.getByLabelText("Amount borrowed"), "30000");
+    await user.type(screen.getByLabelText("Rate (% a year)"), "6.5");
+    await user.type(screen.getByLabelText("Down payment (optional)"), "5000");
+    fireEvent.change(screen.getByLabelText("First payment"), { target: { value: "2026-12-15" } });
+    expect(screen.getByText(/About \$586\.99 a month for 5 years/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Add this change" }));
+    expect(screen.getByText(/Car loan: borrow \$30,000\.00 at 6\.5% over 5 years/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Save scenario" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
+    expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({
+      adjustments: [
+        {
+          kind: "loan",
+          label: "Car loan",
+          amountMinor: 3_000_000,
+          aprBps: 650,
+          termMonths: 60,
+          firstPaymentDate: "2026-12-15",
+          intoCash: false,
+        },
+        {
+          kind: "one_off",
+          label: "Car loan down payment",
+          date: "2026-11-15",
+          amountMinor: -500_000,
+        },
       ],
     });
   });

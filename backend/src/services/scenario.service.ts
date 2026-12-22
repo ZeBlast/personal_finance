@@ -5,6 +5,7 @@ import type { AppDb } from "../db/client.js";
 import { isRealDate } from "../utils/dates.js";
 import { notFound } from "../utils/errors.js";
 import { cashForecast, lowestBalance, type Forecast } from "./forecast.service.js";
+import { loanSchedule } from "./loan-math.js";
 import type { Cadence } from "./recurring.service.js";
 
 /**
@@ -32,12 +33,32 @@ export type ScenarioAdjustment =
       amountMinor: number | null;
     }
   /** A goal's counted monthly contribution replaced, or (null) not counted. */
-  | { kind: "goal"; goalId: number; forecast: { monthlyMinor: number; day: number } | null };
+  | { kind: "goal"; goalId: number; forecast: { monthlyMinor: number; day: number } | null }
+  /**
+   * A new loan: a fixed monthly payment (worked out from the amount, rate and term) from the first
+   * payment day, and what is owed paid down by it. The money borrowed lands in the bank accounts a
+   * month before the first payment only when `intoCash` (a personal loan); a car or home loan goes
+   * straight to the seller.
+   */
+  | {
+      kind: "loan";
+      label: string;
+      amountMinor: number;
+      aprBps: number;
+      termMonths: number;
+      firstPaymentDate: string;
+      intoCash: boolean;
+    };
 
 const MAX_AMOUNT = 100_000_000_000;
 const day = z.string().refine(isRealDate, "Use a real day (YYYY-MM-DD).");
 const label = z.string().trim().min(1).max(80);
 const cadence = z.enum(["weekly", "biweekly", "semimonthly", "monthly", "quarterly", "yearly"]);
+
+/** The day of a loan's last payment. */
+export function loanEnds(a: Extract<ScenarioAdjustment, { kind: "loan" }>): string {
+  return loanSchedule(a).at(-1)?.date ?? a.firstPaymentDate;
+}
 
 export const adjustmentSchema = z.discriminatedUnion("kind", [
   z
@@ -92,6 +113,19 @@ export const adjustmentSchema = z.discriminatedUnion("kind", [
         .nullable(),
     })
     .strict(),
+  z
+    .object({
+      kind: z.literal("loan"),
+      label,
+      amountMinor: z.number().int().min(1).max(MAX_AMOUNT),
+      // Up to 100% a year.
+      aprBps: z.number().int().min(0).max(10_000),
+      // Up to 40 years.
+      termMonths: z.number().int().min(1).max(480),
+      firstPaymentDate: day,
+      intoCash: z.boolean(),
+    })
+    .strict(),
 ]);
 
 export const scenarioBodySchema = z
@@ -134,7 +168,7 @@ function toDto(row: typeof forecastScenarios.$inferSelect): ScenarioDto {
   };
 }
 
-function get(db: AppDb, id: number): ScenarioDto {
+export function getScenario(db: AppDb, id: number): ScenarioDto {
   const row = db.select().from(forecastScenarios).where(eq(forecastScenarios.id, id)).get();
   if (!row) throw notFound("That scenario");
   return toDto(row);
@@ -168,16 +202,16 @@ export function updateScenario(
   input: { name: string; adjustments: ScenarioAdjustment[] },
   now = new Date().toISOString(),
 ): ScenarioDto {
-  get(db, id);
+  getScenario(db, id);
   db.update(forecastScenarios)
     .set({ name: input.name, adjustments: JSON.stringify(input.adjustments), updatedAt: now })
     .where(eq(forecastScenarios.id, id))
     .run();
-  return get(db, id);
+  return getScenario(db, id);
 }
 
 export function deleteScenario(db: AppDb, id: number): void {
-  get(db, id);
+  getScenario(db, id);
   db.delete(forecastScenarios).where(eq(forecastScenarios.id, id)).run();
 }
 
@@ -195,7 +229,7 @@ type CompareOpts = { days?: number | undefined; today?: string | undefined };
 
 /** The forecast as it is and as it would be with the scenario, and how the lowest and last days differ (scenario minus now). The lowest is the screens' figure: after today when today is the low point. */
 export function compareScenario(db: AppDb, id: number, opts: CompareOpts = {}): ScenarioComparison {
-  return compareAdjustments(db, get(db, id), opts);
+  return compareAdjustments(db, getScenario(db, id), opts);
 }
 
 /**
@@ -235,7 +269,8 @@ function compareAdjustments(
   // A change that finds nothing, or whose days are all before today (the forecast starts tomorrow).
   const before = (a: ScenarioAdjustment): boolean =>
     (a.kind === "one_off" && a.date <= base.today) ||
-    (a.kind === "recurring" && a.endDate !== null && a.endDate <= base.today);
+    (a.kind === "recurring" && a.endDate !== null && a.endDate <= base.today) ||
+    (a.kind === "loan" && loanEnds(a) <= base.today);
   const unmatched = scenario.adjustments
     .map((a, i) =>
       ((a.kind === "change_series" || a.kind === "goal") && !matched.has(i)) || before(a) ? i : -1,

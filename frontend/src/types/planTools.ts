@@ -35,7 +35,8 @@ export type YearItemKind =
   | "extra_paycheck"
   | "goal_date"
   | "debt_paid_off"
-  | "fund_target";
+  | "fund_target"
+  | "scenario";
 
 export interface YearItem {
   date: string;

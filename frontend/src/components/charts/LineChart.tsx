@@ -20,6 +20,8 @@ export interface LineSeries {
   label: string;
   color: string;
   points: LinePoint[];
+  /** Draw the whole line dashed, as for a baseline a what-if is compared against. */
+  dashed?: boolean;
 }
 
 const WIDTH = 480;
@@ -193,14 +195,15 @@ const ChartBody = memo(function ChartBody({
             {solid && (
               <path
                 d={solid}
-                // A dashed edge fades in: the drawing-in animation would replace its dashes.
-                pathLength={edge(s.key) ? undefined : 1}
-                className={edge(s.key) ? "pf-fade-in" : "pf-draw"}
+                // The drawing-in animation is itself a dash, so a dashed line skips it: a range's
+                // edge fades in instead, and a what-if baseline simply appears.
+                pathLength={edge(s.key) || s.dashed ? undefined : 1}
+                className={edge(s.key) ? "pf-fade-in" : s.dashed ? undefined : "pf-draw"}
                 fill="none"
                 stroke={s.color}
                 // The edges of a range are drawn lighter than the line through its middle.
                 strokeWidth={edge(s.key) ? 1.25 : 2}
-                strokeDasharray={edge(s.key) ? "4 4" : undefined}
+                strokeDasharray={edge(s.key) ? "4 4" : s.dashed ? "6 5" : undefined}
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />

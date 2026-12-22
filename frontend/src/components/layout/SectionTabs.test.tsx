@@ -51,6 +51,6 @@ describe("section tab groups", () => {
     expect(screen.getByRole("link", { name: "Cash forecast" }).getAttribute("aria-current")).toBe(
       "page",
     );
-    expect(screen.getAllByRole("link")).toHaveLength(10);
+    expect(screen.getAllByRole("link")).toHaveLength(11);
   });
 });

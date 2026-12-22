@@ -134,4 +134,29 @@ describe("defaultSaving", () => {
     ).toBe(50_000);
     expect(defaultSaving(inputs({ monthlyIncomeMinor: 1, monthlySpendingMinor: 5 }))).toBe(0);
   });
+
+  it("lays a scenario's yearly money and loan balance over the projection", () => {
+    // A loan of $1,000 owed now, $100 a month out for the first year, then paid off.
+    const months = Array.from({ length: 24 }, (_, m) => ({
+      month: "",
+      incomeMinor: 0,
+      spendingMinor: m < 12 ? 10_000 : 0,
+      loanOwedMinor: m < 12 ? 100_000 - m * 8_000 : 0,
+      items: [],
+    }));
+    const base = projectOutlook(inputs({ investmentsMinor: 500_000 }), {
+      ...opts,
+      years: 2,
+      rates: [0, 0, 0],
+    });
+    const alt = projectOutlook(
+      inputs({ investmentsMinor: 500_000 }),
+      { ...opts, years: 2, rates: [0, 0, 0] },
+      { months },
+    );
+    // Now: the loan is owed. A year on: $1,200 of payments have gone out, and nothing is owed.
+    expect(alt.points[0]!.mid - base.points[0]!.mid).toBe(-100_000);
+    expect(alt.points[1]!.mid - base.points[1]!.mid).toBe(-120_000);
+    expect(alt.points[2]!.mid - base.points[2]!.mid).toBe(-120_000);
+  });
 });

@@ -42,6 +42,7 @@ const CardBillsPage = lazyPage(() => import("../pages/PlanningPage").then((m) =>
 const MonthPlanPage = lazyPage(() => import("../pages/MonthPlanPage").then((m) => m.MonthPlanPage));
 const YearAheadPage = lazyPage(() => import("../pages/YearAheadPage").then((m) => m.YearAheadPage));
 const OutlookPage = lazyPage(() => import("../pages/OutlookPage").then((m) => m.OutlookPage));
+const WhatIfPage = lazyPage(() => import("../pages/WhatIfPage").then((m) => m.WhatIfPage));
 const PlacesPage = lazyPage(() => import("../pages/PlacesPage").then((m) => m.PlacesPage));
 const PaychecksPage = lazyPage(() => import("../pages/PlanningPage").then((m) => m.PaychecksPage));
 const DebtPage = lazyPage(() => import("../pages/DebtPage").then((m) => m.DebtPage));
@@ -123,6 +124,7 @@ export const areas: AppArea[] = [
       { path: "/planning/debt", label: "Debt payoff", Page: DebtPage, group: "Long term" },
       { path: "/planning/year", label: "Year ahead", Page: YearAheadPage, group: "Long term" },
       { path: "/planning/outlook", label: "Long-range", Page: OutlookPage, group: "Long term" },
+      { path: "/planning/what-if", label: "What if", Page: WhatIfPage, group: "Long term" },
     ],
   },
   {

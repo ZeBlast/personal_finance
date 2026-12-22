@@ -15,12 +15,14 @@ import {
   compareScenario,
   createScenario,
   deleteScenario,
+  getScenario,
   listScenarios,
   adjustmentSchema,
   previewAdjustments,
   scenarioBodySchema,
   updateScenario,
 } from "../services/scenario.service.js";
+import { MAX_EFFECT_MONTHS, scenarioEffects } from "../services/what-if.service.js";
 import { monthReport } from "../services/report.service.js";
 import { detectPaychecks } from "../services/paycheck.service.js";
 import { navBadges } from "../services/badges.service.js";
@@ -202,6 +204,20 @@ export function planningRoutes(db: AppDb): Router {
       })
       .parse(req.query);
     res.json(compareScenario(db, idParam.parse(req.params["id"]), q));
+  });
+  /** What a saved scenario changes month by month, for the year ahead and the long-range outlook. */
+  router.get("/forecast/scenarios/:id/effects", (req, res) => {
+    const q = z
+      .object({
+        months: z.coerce.number().int().min(1).max(MAX_EFFECT_MONTHS).optional(),
+        today: day.optional(),
+      })
+      .parse(req.query);
+    const scenario = getScenario(db, idParam.parse(req.params["id"]));
+    res.json({
+      scenario: { id: scenario.id, name: scenario.name },
+      ...scenarioEffects(db, scenario.adjustments, q),
+    });
   });
   router.put("/forecast/scenarios/:id", (req, res) => {
     res.json(

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api, errorMessage } from "../../api/client";
 import { useApi } from "../../hooks/useApi";
 import { CADENCE_LABEL } from "../../lib/insights";
+import { loanPayment, parseRateToBps, termText } from "../../lib/loan";
 import { formatMinor, parseMoneyToMinor } from "../../lib/money";
 import { describeAdjustment, forecastedSeries, unmatchedNote } from "../../lib/scenarios";
 import type { Goal } from "../../pages/GoalsPage";
@@ -21,6 +22,7 @@ const KIND_LABEL: Record<Kind, string> = {
   recurring: "A new regular amount",
   change_series: "Change or stop a regular payment",
   goal: "A different goal contribution",
+  loan: "A new loan",
 };
 
 interface Draft {
@@ -204,12 +206,13 @@ export function ScenarioDialog({
             currency={currency}
             today={today}
             pickers={pickers}
-            disabled={draft.adjustments.length >= 50}
-            onAdd={(a) => setDraft({ ...draft, adjustments: [...draft.adjustments, a] })}
+            room={50 - draft.adjustments.length}
+            onAdd={(...a) => setDraft({ ...draft, adjustments: [...draft.adjustments, ...a] })}
           />
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            A scenario only changes the forecast you see here. It doesn&apos;t change your
-            transactions, plans or goals, or how much is held back for spending caps.
+            A scenario only changes what you see in the forecasts (cash forecast, year ahead,
+            long-range and What if). It doesn&apos;t change your transactions, plans or goals, or
+            how much is held back for spending caps.
           </p>
           {error && (
             <p role="alert" className="text-red-600">
@@ -239,7 +242,7 @@ export function ScenarioDialog({
       <div className="space-y-3 text-sm">
         <p className="text-slate-600 dark:text-slate-300">
           Try a change on the forecast without touching your real plans, like dropping a
-          subscription or a bigger rent.
+          subscription, a bigger rent or a new loan.
         </p>
         <ul className="space-y-1">
           {scenarios.map((s) => (
@@ -322,14 +325,16 @@ function AddChange({
   currency,
   today,
   pickers,
-  disabled,
+  room,
   onAdd,
 }: {
   currency: string;
   today: string;
   pickers: ScenarioPickers;
-  disabled: boolean;
-  onAdd: (a: ScenarioAdjustment) => void;
+  /** How many more changes the scenario takes. */
+  room: number;
+  /** One change, or two for a loan with a down payment. */
+  onAdd: (...a: ScenarioAdjustment[]) => void;
 }) {
   const { series, planned, goals } = pickers;
   const [kind, setKind] = useState<Kind>("one_off");
@@ -342,6 +347,10 @@ function AddChange({
   const [target, setTarget] = useState("");
   const [goalId, setGoalId] = useState("");
   const [goalDay, setGoalDay] = useState("1");
+  const [rate, setRate] = useState("");
+  const [years, setYears] = useState("5");
+  const [down, setDown] = useState("");
+  const [intoCash, setIntoCash] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
   function add(): void {
@@ -349,7 +358,39 @@ function AddChange({
     const minor = parseMoneyToMinor(amount, currency);
     const signed = minor === null ? null : direction === "out" ? -minor : minor;
     let built: ScenarioAdjustment;
-    if (kind === "one_off" || kind === "recurring") {
+    const extra: ScenarioAdjustment[] = [];
+    if (kind === "loan") {
+      if (label.trim() === "") return setProblem("Give this loan a name.");
+      if (minor === null) return setProblem("Enter how much you'd borrow.");
+      const aprBps = parseRateToBps(rate);
+      if (aprBps === null) return setProblem("Enter the yearly rate as a percent, like 6.5.");
+      const termMonths = Math.round(Number(years) * 12);
+      if (!Number.isFinite(termMonths) || termMonths < 1 || termMonths > 480)
+        return setProblem("Enter a length from 1 month (0.1 years) to 40 years.");
+      if (!date) return setProblem("Pick the day of the first payment.");
+      const downMinor = down.trim() === "" ? null : parseMoneyToMinor(down, currency);
+      if (down.trim() !== "" && downMinor === null)
+        return setProblem("Enter a down payment above zero, or leave it blank.");
+      if (downMinor !== null && room < 2)
+        return setProblem("There's no room for a down payment too. Remove a change first.");
+      built = {
+        kind,
+        label: label.trim(),
+        amountMinor: minor,
+        aprBps,
+        termMonths,
+        firstPaymentDate: date,
+        intoCash,
+      };
+      if (downMinor !== null) {
+        extra.push({
+          kind: "one_off",
+          label: `${label.trim()} down payment`,
+          date: monthBefore(date),
+          amountMinor: -downMinor,
+        });
+      }
+    } else if (kind === "one_off" || kind === "recurring") {
       if (label.trim() === "") return setProblem("Give this change a name.");
       if (signed === null) return setProblem("Enter an amount above zero.");
       if (!date) return setProblem("Pick a day.");
@@ -390,10 +431,11 @@ function AddChange({
         forecast: minor === null ? null : { monthlyMinor: minor, day: dayNumber },
       };
     }
-    onAdd(built);
+    onAdd(built, ...extra);
     setLabel("");
     setAmount("");
     setEndDate("");
+    setDown("");
   }
 
   const stopping = (kind === "change_series" || kind === "goal") && amount.trim() === "";
@@ -417,6 +459,18 @@ function AddChange({
         </Select>
       </label>
       <div className="grid gap-2 sm:grid-cols-2">
+        {kind === "loan" && (
+          <label className="block sm:col-span-2">
+            Name
+            <input
+              className={inputClass}
+              value={label}
+              maxLength={80}
+              placeholder="For example: Car loan"
+              onChange={(e) => setLabel(e.target.value)}
+            />
+          </label>
+        )}
         {(kind === "one_off" || kind === "recurring") && (
           <>
             <label className="block">
@@ -498,7 +552,9 @@ function AddChange({
             ? "Set aside each month"
             : kind === "change_series"
               ? "New amount"
-              : "Amount"}
+              : kind === "loan"
+                ? "Amount borrowed"
+                : "Amount"}
           <input
             className={inputClass}
             inputMode="decimal"
@@ -509,7 +565,13 @@ function AddChange({
         </label>
         {kind !== "goal" && (
           <label className="block">
-            {kind === "one_off" ? "On" : kind === "recurring" ? "Starting" : "From"}
+            {kind === "one_off"
+              ? "On"
+              : kind === "recurring"
+                ? "Starting"
+                : kind === "loan"
+                  ? "First payment"
+                  : "From"}
             <input
               type="date"
               className={inputClass}
@@ -546,14 +608,112 @@ function AddChange({
           </>
         )}
       </div>
+      {kind === "loan" && (
+        <LoanFields
+          currency={currency}
+          amount={amount}
+          rate={rate}
+          years={years}
+          down={down}
+          intoCash={intoCash}
+          onRate={setRate}
+          onYears={setYears}
+          onDown={setDown}
+          onIntoCash={setIntoCash}
+        />
+      )}
       {problem && (
         <p role="alert" className="text-xs text-red-600">
           {problem}
         </p>
       )}
-      <button type="button" className={buttonClass} disabled={disabled} onClick={add}>
+      <button type="button" className={buttonClass} disabled={room < 1} onClick={add}>
         Add this change
       </button>
     </fieldset>
+  );
+}
+
+/** The day a month before `date` (the same day, or that month's last), where a down payment goes. Pure. */
+export function monthBefore(date: string): string {
+  const [y, m, d] = date.split("-").map(Number) as [number, number, number];
+  const total = y * 12 + (m - 1) - 1;
+  const year = Math.floor(total / 12);
+  const month = (total % 12) + 1;
+  const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return `${year}-${String(month).padStart(2, "0")}-${String(Math.min(d, last)).padStart(2, "0")}`;
+}
+
+/** A loan's rate, length, down payment and where the money goes, with the payment they come to. */
+function LoanFields({
+  currency,
+  amount,
+  rate,
+  years,
+  down,
+  intoCash,
+  onRate,
+  onYears,
+  onDown,
+  onIntoCash,
+}: {
+  currency: string;
+  amount: string;
+  rate: string;
+  years: string;
+  down: string;
+  intoCash: boolean;
+  onRate: (v: string) => void;
+  onYears: (v: string) => void;
+  onDown: (v: string) => void;
+  onIntoCash: (v: boolean) => void;
+}) {
+  const minor = parseMoneyToMinor(amount, currency);
+  const bps = parseRateToBps(rate);
+  const months = Math.round(Number(years) * 12);
+  const ready = minor !== null && bps !== null && Number.isFinite(months) && months >= 1;
+  return (
+    <div className="space-y-2">
+      <div className="grid gap-2 sm:grid-cols-3">
+        <label className="block">
+          Rate (% a year)
+          <input
+            className={inputClass}
+            inputMode="decimal"
+            value={rate}
+            placeholder="6.5"
+            onChange={(e) => onRate(e.target.value)}
+          />
+        </label>
+        <label className="block">
+          Length (years)
+          <input
+            className={inputClass}
+            inputMode="decimal"
+            value={years}
+            onChange={(e) => onYears(e.target.value)}
+          />
+        </label>
+        <label className="block">
+          Down payment (optional)
+          <input
+            className={inputClass}
+            inputMode="decimal"
+            value={down}
+            placeholder="0.00"
+            onChange={(e) => onDown(e.target.value)}
+          />
+        </label>
+      </div>
+      <label className="flex items-center gap-2">
+        <input type="checkbox" checked={intoCash} onChange={(e) => onIntoCash(e.target.checked)} />
+        The money comes into my bank account (a personal loan, not one paid to a seller)
+      </label>
+      <p role="status" className="text-xs text-slate-500 dark:text-slate-400">
+        {ready
+          ? `About ${formatMinor(loanPayment(minor, bps, months), currency)} a month for ${termText(months)}. A down payment goes out a month before the first payment.`
+          : "Enter the amount, rate and length to see the monthly payment."}
+      </p>
+    </div>
   );
 }
