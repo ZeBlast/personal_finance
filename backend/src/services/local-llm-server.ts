@@ -179,7 +179,7 @@ async function prepare(
       }
       return {
         server: "lmstudio",
-        contextLength: null,
+        contextLength: await restore(fetchImpl, baseUrl, entry.key, instances, loadedContext),
         loaded: false,
         problem: `LM Studio could not load ${entry.key} with ${target} tokens: ${detail}`,
       };
@@ -197,9 +197,35 @@ async function prepare(
     failedLoads.set(key, now);
     return {
       server: "lmstudio",
-      contextLength: null,
+      contextLength: await restore(fetchImpl, baseUrl, entry.key, instances, loadedContext),
       loaded: false,
       problem: err instanceof Error ? err.message : "Loading the model failed.",
     };
+  }
+}
+
+/**
+ * After a bigger load failed, loads the model again the way it was, so the next question finds it
+ * ready instead of waiting for LM Studio to load it on demand. Returns the context it is loaded
+ * with, or null when it was not loaded before or could not be put back.
+ */
+async function restore(
+  fetchImpl: FetchLike,
+  baseUrl: string,
+  model: string,
+  instances: LmStudioInstance[],
+  context: number,
+): Promise<number | null> {
+  if (instances.length === 0 || context <= 0) return null;
+  try {
+    const res = await postJson(
+      fetchImpl,
+      `${baseUrl}/api/v1/models/load`,
+      { model, context_length: context },
+      LOAD_TIMEOUT_MS,
+    );
+    return res.ok ? context : null;
+  } catch {
+    return null;
   }
 }

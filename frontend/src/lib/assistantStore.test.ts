@@ -86,6 +86,36 @@ describe("assistant conversation store", () => {
     expect(result.current.messages.at(-1)!.content).toBe(reply.reply);
   });
 
+  it("New chat stops the answer being written", async () => {
+    let signal: AbortSignal | null | undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: RequestInit = {}) => {
+        signal = init.signal;
+        // Like a real connection, the body fails once the request is stopped.
+        const body = new ReadableStream<Uint8Array>({
+          start(controller) {
+            init.signal?.addEventListener("abort", () =>
+              controller.error(new DOMException("Aborted", "AbortError")),
+            );
+          },
+        });
+        return new Response(body, {
+          headers: { "content-type": "text/event-stream" },
+        });
+      }),
+    );
+    const pending = sendMessage("How much did I spend?");
+    await vi.waitFor(() => expect(signal).toBeTruthy());
+    expect(signal!.aborted).toBe(false);
+    newChat();
+    expect(signal!.aborted).toBe(true);
+    await pending;
+    const { result } = renderHook(() => useAssistant());
+    expect(result.current.messages).toEqual([]);
+    expect(result.current.error).toBeNull();
+  });
+
   it("shows the reason when a streamed answer fails", async () => {
     vi.stubGlobal(
       "fetch",

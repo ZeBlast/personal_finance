@@ -314,10 +314,32 @@ describe("getting LM Studio ready", () => {
     const { fetchImpl, requests } = lmStudio({ loaded: 4096 }, 500);
     const first = await prepareLocalModel(base, "google/gemma-4-26b-a4b", fetchImpl, 1_000);
     assert.match(first.problem ?? "", /Not enough memory/);
+    const loadsBefore = requests.filter((r) => r.url.endsWith("/load")).length;
     const again = await prepareLocalModel(base, "google/gemma-4-26b-a4b", fetchImpl, 2_000);
     assert.equal(again.loaded, false);
     // The second check only listed models.
-    assert.equal(requests.filter((r) => r.url.endsWith("/load")).length, 1);
+    assert.equal(requests.filter((r) => r.url.endsWith("/load")).length, loadsBefore);
+  });
+
+  it("puts the model back as it was when the bigger load fails", async () => {
+    const { fetchImpl: inner, requests } = lmStudio({ loaded: 4096 });
+    const fetchImpl: FetchLike = async (input, init) => {
+      const body = init?.body ? (JSON.parse(String(init.body)) as { context_length?: number }) : {};
+      if (String(input).endsWith("/load") && body.context_length === 16_384) {
+        requests.push({ url: String(input), body });
+        return json({ error: { message: "Not enough memory" } }, 500);
+      }
+      return inner(input, init);
+    };
+    const ready = await prepareLocalModel(base, "google/gemma-4-26b-a4b", fetchImpl);
+    const loads = requests.filter((r) => r.url.endsWith("/load"));
+    assert.deepEqual(
+      loads.map((r) => (r.body as { context_length: number }).context_length),
+      [16_384, 4096],
+    );
+    assert.equal(ready.contextLength, 4096);
+    assert.equal(ready.loaded, false);
+    assert.match(ready.problem ?? "", /Not enough memory/);
   });
 
   it("reports a model LM Studio doesn't list, and changes nothing", async () => {

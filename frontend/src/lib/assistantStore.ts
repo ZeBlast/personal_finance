@@ -60,6 +60,8 @@ const EMPTY: AssistantState = {
 let state: AssistantState = EMPTY;
 /** Bumped by a new chat, so a reply to the chat that was cleared is dropped. */
 let generation = 0;
+/** Stops the answer being written, when New chat clears the conversation it belongs to. */
+let answering: AbortController | null = null;
 const listeners = new Set<() => void>();
 
 function update(next: Partial<AssistantState>): void {
@@ -115,6 +117,8 @@ export async function sendMessage(text: string): Promise<void> {
   const content = text.trim();
   if (!content || state.sending) return;
   const mine = generation;
+  const aborter = new AbortController();
+  answering = aborter;
   const history = [...state.messages, { role: "user" as const, content }];
   const turns = history.map((m) => ({
     role: m.role,
@@ -131,7 +135,7 @@ export async function sendMessage(text: string): Promise<void> {
   try {
     const res = await apiStream<LocalLlmChatResponse>(
       "/local-llm/chat",
-      { method: "POST", body: JSON.stringify({ messages: turns }) },
+      { method: "POST", body: JSON.stringify({ messages: turns }), signal: aborter.signal },
       (event) => {
         if (mine !== generation) return;
         // Words written before a lookup were the model thinking aloud: the lookup replaces them.
@@ -224,6 +228,8 @@ export const undoProposal = (id: string) => act(id, "undo", "applied", "undoing"
 /** Starts over; a reply still on its way to the old chat is dropped. */
 export function newChat(): void {
   generation += 1;
+  answering?.abort();
+  answering = null;
   update(EMPTY);
 }
 
