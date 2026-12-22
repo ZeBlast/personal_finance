@@ -115,9 +115,10 @@ export function LocalAiSettings({
             </p>
             <p className="text-xs text-slate-500">
               Give the model a context of at least 8,000 tokens (16,000 is better), or it can lose
-              its instructions in longer chats. In Ollama, set <code>OLLAMA_CONTEXT_LENGTH</code> to{" "}
-              <code>16384</code> and restart it; in LM Studio, set Context Length when loading the
-              model.
+              its instructions in longer chats. LM Studio needs nothing: the app loads the model
+              there with a 16,384-token context (or the model&apos;s maximum, if lower) and keeps it
+              loaded for an hour after the last question. In Ollama, set{" "}
+              <code>OLLAMA_CONTEXT_LENGTH</code> to <code>16384</code> and restart it.
             </p>
           </div>
 

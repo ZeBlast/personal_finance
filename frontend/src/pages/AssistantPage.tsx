@@ -94,7 +94,7 @@ function Message({
 /** A conversation with the local model, kept while the app is open. */
 export function AssistantPage() {
   const settings = useApi<Settings>("/settings");
-  const { messages, sending, startedAt, error, proposals } = useAssistant();
+  const { messages, sending, startedAt, liveText, step, error, proposals } = useAssistant();
   const [draft, setDraft] = useState("");
   const seconds = useSecondsSince(startedAt);
   const endRef = useRef<HTMLDivElement>(null);
@@ -102,7 +102,7 @@ export function AssistantPage() {
 
   useEffect(() => {
     endRef.current?.scrollIntoView?.({ behavior: "smooth" });
-  }, [messages, sending]);
+  }, [messages, sending, liveText]);
 
   if (!settings.data) return null;
   if (!settings.data.localLlmEnabled) {
@@ -202,9 +202,17 @@ export function AssistantPage() {
             <Message key={i} message={m} proposals={proposals} />
           ))}
 
-          {sending && (
+          {sending && liveText && (
+            <div className="flex gap-3" data-testid="live-answer">
+              <Bot aria-hidden="true" className="mt-1 h-5 w-5 shrink-0 text-brand-600" />
+              <div className="min-w-0 flex-1">
+                <AnswerMarkdown text={liveText} />
+              </div>
+            </div>
+          )}
+          {sending && !liveText && (
             <p className="text-slate-500 italic" aria-live="polite">
-              Working on it… {seconds}s
+              {step ?? "Working on it"}… {seconds}s
             </p>
           )}
           {error && (
